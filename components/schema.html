@@ -1,21 +1,65 @@
 <script type="application/ld+json">
     {
-        "@context": "https://schema.org/",
-        "@type": "Person",
-        "name": "Oleg Tsvetkov",
-        "url": "https://tsv.one/",
-        "image": "https://tsv.one/profile400x400.webp",
-        "sameAs": [
-            "https://github.com/hekzory",
-            "https://vk.com/hekzo",
-            "https://t.me/hekzory",
-            "https://steamcommunity.com/id/hekzory/"
-        ],
-        "jobTitle": "Software Engineer",
-        "worksFor": {
-            "@type": "Organization",
-            "name": "VK",
-            "url": "https://vk.company/"
-        }
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "WebSite",
+                "@id": "https://tsv.one/#website",
+                "url": "https://tsv.one/",
+                "name": "Oleg Tsvetkov",
+                "description": "Personal website of Oleg Tsvetkov, Software Engineer at VK.",
+                "inLanguage": "en",
+                "publisher": { "@id": "https://tsv.one/#person" }
+            },
+            {
+                "@type": "ProfilePage",
+                "@id": "https://tsv.one/#profilepage",
+                "url": "https://tsv.one/",
+                "name": "Oleg Tsvetkov | Software Engineer",
+                "isPartOf": { "@id": "https://tsv.one/#website" },
+                "mainEntity": { "@id": "https://tsv.one/#person" },
+                "inLanguage": "en"
+            },
+            {
+                "@type": "Person",
+                "@id": "https://tsv.one/#person",
+                "name": "Oleg Tsvetkov",
+                "givenName": "Oleg",
+                "familyName": "Tsvetkov",
+                "alternateName": "Hekzory",
+                "url": "https://tsv.one/",
+                "image": "https://tsv.one/profile400x400.webp",
+                "email": "oleg@tsv.one",
+                "jobTitle": "Software Engineer",
+                "description": "Software Engineer at VK working on DevOps, CI/CD, and infrastructure.",
+                "worksFor": {
+                    "@type": "Organization",
+                    "name": "VK",
+                    "url": "https://vk.company/"
+                },
+                "address": {
+                    "@type": "PostalAddress",
+                    "addressLocality": "Moscow",
+                    "addressCountry": "RU"
+                },
+                "knowsAbout": [
+                    "DevOps",
+                    "CI/CD",
+                    "Python",
+                    "Go",
+                    "Docker",
+                    "Consul Service Mesh",
+                    "Linux",
+                    "Infrastructure as Code"
+                ],
+                "knowsLanguage": ["en", "ru"],
+                "sameAs": [
+                    "https://github.com/hekzory",
+                    "https://vk.com/hekzo",
+                    "https://t.me/hekzory",
+                    "https://steamcommunity.com/id/hekzory/"
+                ]
+            }
+        ]
     }
 </script>
