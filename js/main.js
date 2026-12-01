@@ -3,23 +3,6 @@
 
     const $ = document.querySelector.bind(document);
 
-    // --- System identity (single source of truth for host/OS/kernel) ---
-    const SYS = {
-        os: 'CachyOS',
-        host: 'cachyos',
-        kernel: '6.19.11-1-cachyos',
-        user: 'oleg',
-    };
-
-    // Populate System Info tile from SYS
-    (() => {
-        const map = { 'sys-os': SYS.os, 'sys-host': SYS.host, 'sys-kernel': SYS.kernel };
-        for (const [id, val] of Object.entries(map)) {
-            const el = document.getElementById(id);
-            if (el) el.textContent = val;
-        }
-    })();
-
     // --- Clock Functionality ---
     function updateClock() {
         const now = new Date();
@@ -222,9 +205,15 @@
     const terminalToggleTile = document.getElementById('terminal-toggle-tile');
 
     if (terminalToggleTile) {
+        const system = {
+            os: document.getElementById('sys-os').textContent,
+            host: 'cachyos',
+            kernel: document.getElementById('sys-kernel').textContent,
+            user: 'oleg',
+        };
         let terminalReady = null;
         const loadTerminal = () =>
-            terminalReady ??= import('./terminal.js').then(({ initTerminal }) => initTerminal(SYS));
+            terminalReady ??= import('./terminal.js').then(({ initTerminal }) => initTerminal(system));
 
         terminalToggleTile.addEventListener('pointerenter', loadTerminal, { once: true });
         terminalToggleTile.addEventListener('focus', loadTerminal, { once: true });

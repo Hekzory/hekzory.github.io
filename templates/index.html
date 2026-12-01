@@ -42,44 +42,19 @@
             </div>
         </article>
 
-        <!-- About / Work Tile -->
-        <article class="tile work-tile">
+        <!-- whoami / bio tile -->
+        <article class="tile whoami-tile">
             <div class="tile-header">
                 <svg class="tile-icon">
-                    <use href="#i-sys"></use>
+                    <use href="#i-term"></use>
                 </svg>
-                <span class="tile-title">{{t.home.sysinfo}}</span>
+                <span class="tile-title">$ whoami</span>
             </div>
-            <div class="tile-content">
-                <div class="info-row">
-                    <span class="key">{{t.home.k_os}}</span>
-                    <span class="value" id="sys-os">CachyOS</span>
-                </div>
-                <div class="info-row">
-                    <span class="key">{{t.home.k_user}}</span>
-                    <span class="value">Hekzory</span>
-                </div>
-                <div class="info-row">
-                    <span class="key">{{t.home.k_kernel}}</span>
-                    <span class="value" id="sys-kernel">6.19.11-1-cachyos</span>
-                </div>
-                <div class="info-row">
-                    <span class="key">{{t.home.k_uptime}}</span>
-                    <span class="value" id="uptime-value">{{t.home.uptime_loading}}</span>
-                </div>
-                <div class="info-row">
-                    <span class="key">{{t.home.k_position}}</span>
-                    <span class="value">{{t.home.role}} @ <mark>VK</mark></span>
-                </div>
-                <div class="info-row">
-                    <span class="key">{{t.home.k_resume}}</span>
-                    <span class="value"><a href="{{base}}/resume" class="resume-link"><mark>{{t.home.resume_link}}</mark></a></span>
-                </div>
-            </div>
+            <p class="tile-content whoami-bio">{{t.home.bio}}</p>
         </article>
 
         <!-- Connections Tile -->
-        <article class="tile connections-tile">
+        <article class="tile connections-tile home-contacts">
             <div class="tile-header">
                 <svg class="tile-icon">
                     <use href="#i-conn"></use>
@@ -140,15 +115,40 @@
             </div>
         </article>
 
-        <!-- whoami / bio tile -->
-        <article class="tile whoami-tile">
+        <!-- About / Work Tile -->
+        <article class="tile work-tile">
             <div class="tile-header">
                 <svg class="tile-icon">
-                    <use href="#i-term"></use>
+                    <use href="#i-sys"></use>
                 </svg>
-                <span class="tile-title">$ whoami</span>
+                <span class="tile-title">{{t.home.sysinfo}}</span>
             </div>
-            <p class="tile-content whoami-bio">{{t.home.bio}}</p>
+            <div class="tile-content">
+                <div class="info-row">
+                    <span class="key">{{t.home.k_os}}</span>
+                    <span class="value" id="sys-os">CachyOS</span>
+                </div>
+                <div class="info-row">
+                    <span class="key">{{t.home.k_user}}</span>
+                    <span class="value">Hekzory</span>
+                </div>
+                <div class="info-row">
+                    <span class="key">{{t.home.k_kernel}}</span>
+                    <span class="value" id="sys-kernel">{{kernel_release}}</span>
+                </div>
+                <div class="info-row">
+                    <span class="key">{{t.home.k_uptime}}</span>
+                    <span class="value" id="uptime-value">{{t.home.uptime_loading}}</span>
+                </div>
+                <div class="info-row">
+                    <span class="key">{{t.home.k_position}}</span>
+                    <span class="value">{{t.home.role}} @ <mark>VK</mark></span>
+                </div>
+                <div class="info-row">
+                    <span class="key">{{t.home.k_resume}}</span>
+                    <span class="value"><a href="{{base}}/resume" class="resume-link"><mark>{{t.home.resume_link}}</mark></a></span>
+                </div>
+            </div>
         </article>
 
         <!-- Terminal Toggle Tile. A real <button>: focusability, Enter/Space

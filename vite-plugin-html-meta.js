@@ -76,7 +76,7 @@ export default function htmlMetaPlugin(options = {}) {
             const type = pd ? "article" : meta.type || metaData.type;
             const description = pd ? pd.description : meta.description;
 
-            // The OG preview (preview.png) is a screenshot of the home page, so it's
+            // The default OG image features the home page's profile and tiles, so it's
             // only honest there. A post carries its own preview in its record
             // ("image"); any other page can opt in via a meta.json "image". We never
             // fabricate one.

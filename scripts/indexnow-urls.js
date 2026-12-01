@@ -15,6 +15,18 @@
 // redundant ping is harmless, a missed one isn't.
 import { readFileSync } from "node:fs";
 
+// Compare timestamps as instants. Keep date-only entries at their original
+// precision and retain fractional seconds beyond JavaScript Date's milliseconds.
+function comparableLastmod(value) {
+    const timestamp = value?.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})$/);
+    if (!timestamp) return value;
+    const [, time, fraction = "", zone] = timestamp;
+    const utc = Date.parse(time + zone);
+    if (Number.isNaN(utc)) return value;
+    const digits = fraction.replace(/0+$/, "");
+    return new Date(utc).toISOString().replace(".000Z", digits ? `.${digits}Z` : "Z");
+}
+
 // <loc> -> <lastmod> for every <url> entry. Entries without a <lastmod> map to
 // null, so they still compare (and a lastmod appearing/vanishing counts).
 function entries(file) {
@@ -28,7 +40,8 @@ function entries(file) {
     for (const [, body] of xml.matchAll(/<url>([\s\S]*?)<\/url>/g)) {
         const loc = body.match(/<loc>\s*([^<\s]+)\s*<\/loc>/)?.[1];
         if (!loc) continue;
-        map.set(loc, body.match(/<lastmod>\s*([^<\s]+)\s*<\/lastmod>/)?.[1] ?? null);
+        const lastmod = body.match(/<lastmod>\s*([^<\s]+)\s*<\/lastmod>/)?.[1] ?? null;
+        map.set(loc, comparableLastmod(lastmod));
     }
     return map.size ? map : null;
 }
