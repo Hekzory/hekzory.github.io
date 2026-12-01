@@ -653,8 +653,8 @@ class Terminal {
         }
     }
 
-    constructor(elementId) {
-        this.element = document.getElementById(elementId);
+    constructor(element) {
+        this.element = element;
         this.fs = createFileSystem();
         this.currentPath = ['~'];
         this.currentGitBranch = null;
@@ -679,39 +679,39 @@ class Terminal {
 
         this.state = 'playing';
         this.abortController = new AbortController();
+        const { signal } = this.abortController;
 
         try {
             const easterEgg = this.selectEasterEgg();
             if (easterEgg) {
-                await this.playScenario(easterEgg, this.abortController.signal);
+                await this.playScenario(easterEgg, signal);
             } else {
                 const scenarioCount = Math.floor(Math.random() * 2) + 2;
                 const usedScenarios = new Set();
 
                 for (let i = 0; i < scenarioCount; i++) {
-                    if (this.abortController.signal.aborted) break;
+                    if (signal.aborted) return;
 
                     const scenario = this.selectScenario(usedScenarios);
                     if (scenario) {
                         usedScenarios.add(scenario.name);
-                        await this.playScenario(scenario, this.abortController.signal);
+                        await this.playScenario(scenario, signal);
 
-                        if (i < scenarioCount - 1) {
+                        if (!signal.aborted && i < scenarioCount - 1) {
                             await this.wait(800 + Math.random() * 400);
                         }
                     }
                 }
             }
-
-            this.currentPath = ['~'];
-            this.currentGitBranch = null;
         } catch (e) {
             if (e.name !== 'AbortError') {
                 console.error('Terminal error:', e);
             }
         }
 
-        if (!this.abortController.signal.aborted) {
+        if (!signal.aborted) {
+            this.currentPath = ['~'];
+            this.currentGitBranch = null;
             this.printPrompt();
             this.state = 'idle';
         }
@@ -1141,66 +1141,58 @@ class Terminal {
 export function initTerminal(systemConfig) {
     SYS = systemConfig;
 
-    const terminalOutput = document.getElementById('terminal-output');
-    if (!terminalOutput) return () => { };
-
-    const term = new Terminal('terminal-output');
-
+    const output = document.getElementById('terminal-output');
     const terminalToggleTile = document.getElementById('terminal-toggle-tile');
     const terminalCloseBtn = document.getElementById('terminal-close');
     const terminalTile = document.querySelector('.terminal-tile');
+    if (!output || !terminalTile || !terminalToggleTile || !terminalCloseBtn) return () => { };
+
+    const term = new Terminal(output);
+    const narrowScreen = matchMedia('(max-width: 768px)');
 
     const openTerminal = () => {
-        if (!terminalTile) return;
+        // The lazy import can finish after the opener has disappeared on resize.
+        if (narrowScreen.matches || !terminalTile.inert) return;
 
         terminalTile.inert = false;
         terminalTile.classList.add('terminal-open');
-        if (terminalToggleTile) {
-            terminalToggleTile.classList.add('hidden');
-        }
-
-        term.reset();
+        terminalToggleTile.classList.add('hidden');
+        terminalCloseBtn.focus({ preventScroll: true });
         term.start();
     };
 
     const closeTerminal = () => {
-        if (!terminalTile) return;
+        if (terminalTile.inert) return;
 
-        // Closed means offscreen: take it back out of the Tab order (the
-        // template ships it inert for the same reason).
+        const restoreFocus = terminalTile.contains(document.activeElement) || document.activeElement === document.body;
+        term.reset();
         terminalTile.inert = true;
         terminalTile.classList.remove('terminal-open');
-        if (terminalToggleTile) {
-            terminalToggleTile.classList.remove('hidden');
+        terminalToggleTile.classList.remove('hidden');
+        if (restoreFocus) {
+            const target = narrowScreen.matches ? document.querySelector('.resume-link') : terminalToggleTile;
+            target?.focus();
         }
-
-        term.stop();
     };
 
-    if (terminalCloseBtn && terminalTile) {
-        terminalCloseBtn.addEventListener('click', () => closeTerminal());
-    }
-
+    terminalCloseBtn.addEventListener('click', closeTerminal);
+    narrowScreen.addEventListener('change', (e) => {
+        if (e.matches) closeTerminal();
+    });
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && terminalTile && terminalTile.classList.contains('terminal-open')) {
-            closeTerminal();
-        }
+        if (e.key === 'Escape') closeTerminal();
     });
 
     // Swipe to close
     let touchStartY = 0;
-    if (terminalTile) {
-        terminalTile.addEventListener('touchstart', (e) => {
-            touchStartY = e.touches[0].clientY;
-        }, { passive: true });
+    terminalTile.addEventListener('touchstart', (e) => {
+        touchStartY = e.touches[0].clientY;
+    }, { passive: true });
 
-        terminalTile.addEventListener('touchend', (e) => {
-            const touchEndY = e.changedTouches[0].clientY;
-            if (touchEndY - touchStartY > 80) {
-                closeTerminal();
-            }
-        }, { passive: true });
-    }
+    terminalTile.addEventListener('touchend', (e) => {
+        const touchEndY = e.changedTouches[0].clientY;
+        if (touchEndY - touchStartY > 80) closeTerminal();
+    }, { passive: true });
 
     return openTerminal;
 }

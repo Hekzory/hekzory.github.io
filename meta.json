@@ -12,11 +12,11 @@
     },
     "csp": "default-src 'none'; script-src 'self' *.tsv.one 'inline-speculation-rules'; style-src 'self' *.tsv.one; img-src * data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'",
     "referrer": "strict-origin-when-cross-origin",
-    "image": "https://tsv.one/preview.png",
-    "imageWidth": "2400",
-    "imageHeight": "1260",
-    "imageType": "image/png",
-    "imageAlt": "Screenshot of tsv.one, Oleg Tsvetkov's personal homepage",
+    "image": "https://tsv.one/preview.jpg",
+    "imageWidth": "1200",
+    "imageHeight": "630",
+    "imageType": "image/jpeg",
+    "imageAlt": "Oleg Tsvetkov, Software Engineer in Moscow, between the contact and system panels of tsv.one",
     "themeColor": "#1a1b26",
     "type": "profile",
     "profileFirstName": "Oleg",
@@ -44,7 +44,8 @@
             "type": "website"
         },
         "ru": {
-            "title": "Олег Цветков | Разработчик"
+            "title": "Олег Цветков | Разработчик",
+            "imageAlt": "Олег Цветков, разработчик из Москвы, между панелями контактов и системы на tsv.one"
         },
         "ru/resume": {
             "title": "Резюме | Олег Цветков",

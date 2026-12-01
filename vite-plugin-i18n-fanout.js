@@ -5,6 +5,7 @@ import { localeOf, siblings, abs, availableLocales, SITE_ORIGIN } from "./i18n-p
 import { pageLastMod } from "./page-lastmod.js";
 import { loadPosts, postSlug, postHtmlTokens, buildPostJsonLd, buildPostFigure, indexCards, indexItems } from "./post-data.js";
 import { buildBreadcrumb } from "./breadcrumb.js";
+import { latestKernelRelease } from "./cachyos-kernel.js";
 
 // Localizes each built page after components are inlined (runs after
 // vite-plugin-html-inject's "pre" pass, before the meta plugin). It derives the
@@ -19,6 +20,7 @@ import { buildBreadcrumb } from "./breadcrumb.js";
 // own {=$attr} component-parameter syntax.
 export default function i18nFanoutPlugin({ dir = "i18n" } = {}) {
     let root = process.cwd();
+    let kernelRelease;
 
     async function loadDict(locale) {
         const raw = await fs.readFile(path.resolve(root, dir, `${locale}.json`), "utf-8");
@@ -41,6 +43,16 @@ export default function i18nFanoutPlugin({ dir = "i18n" } = {}) {
         configResolved(config) {
             root = config.root;
         },
+        async buildStart() {
+            try {
+                kernelRelease = await latestKernelRelease();
+                this.info(`linux-cachyos: ${kernelRelease}`);
+            } catch (error) {
+                if (this.environment.mode === "build") throw error;
+                this.warn(error.message);
+                kernelRelease = "linux-cachyos";
+            }
+        },
         async transformIndexHtml(html, ctx) {
             const rel = path.relative(root, ctx.filename).replace(/\\/g, "/");
             const locale = localeOf(rel);
@@ -60,6 +72,7 @@ export default function i18nFanoutPlugin({ dir = "i18n" } = {}) {
             const base = locale === "ru" ? "/ru" : "";
             const computed = {
                 locale,
+                kernel_release: kernelRelease,
                 // Prefix for same-locale internal links: "" for en (root), "/ru" for ru.
                 // Use as {{base}}/resume -> /resume (en) or /ru/resume (ru); {{base}}/ -> / or /ru/.
                 base,

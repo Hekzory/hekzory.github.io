@@ -193,7 +193,6 @@
 .experience-date {
     font-size: 0.85rem;
     color: var(--fg-dim);
-    white-space: nowrap;
 }
 
 .experience-company {

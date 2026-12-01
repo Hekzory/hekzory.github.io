@@ -143,6 +143,11 @@ body {
     background-attachment: fixed;
 }
 
+/* Long identifiers and headings still fit when the reader enlarges the font. */
+main {
+    overflow-wrap: anywhere;
+}
+
 /* Selection */
 ::selection {
     background: var(--primary);
@@ -247,11 +252,29 @@ li {
     flex-shrink: 0;
     view-transition-name: waybar;
 
-    @media (max-width: 768px) {
-        padding: 0 8px;
+    @media (max-width: 48em) {
+        height: auto;
+        min-height: 44px;
+        padding: 2px 12px;
+        flex-wrap: wrap;
+        gap: 4px;
 
-        & .label {
-            display: none;
+        & .waybar-left {
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        & .workspace {
+            flex-direction: column;
+            justify-content: center;
+            min-height: 40px;
+            padding: 3px 6px;
+            gap: 2px;
+            font-size: 0.72rem;
+        }
+
+        & .waybar-right {
+            margin-inline-start: auto;
         }
     }
 }
@@ -281,7 +304,7 @@ li {
     /* Extra gap before the breadcrumb */
     min-width: 0;
 
-    @media (max-width: 768px) {
+    @media (max-width: 48em) {
         display: none;
     }
 }
@@ -387,7 +410,7 @@ li {
         border: none;
 
         /* Keep the language switcher reachable on mobile; only drop the clock. */
-        @media (max-width: 768px) {
+        @media (max-width: 48em) {
             display: none;
         }
     }
@@ -599,10 +622,7 @@ li {
     min-height: 380px;
 
     @media (max-width: 1024px) {
-        /* Keep vertical layout on mobile, just adjust sizing if needed */
         min-height: auto;
-        order: -1;
-        /* Ensure profile is at top */
     }
 }
 
@@ -764,16 +784,13 @@ li {
     grid-column: 9 / 12;
     grid-row: 1 / 6;
     min-height: 380px;
-
-    @media (max-width: 1024px) {
-        order: 1;
-    }
 }
 
 .info-row {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 16px;
     align-items: center;
     padding: 10px 8px;
     border-bottom: 1px solid color-mix(in srgb, var(--border) 30%, transparent);
@@ -796,7 +813,6 @@ li {
 
     & .value {
         color: var(--accent);
-        text-align: right;
     }
 
     &.highlight .value {
@@ -823,10 +839,6 @@ mark {
     grid-column: 2 / 5;
     grid-row: 1 / 6;
     min-height: 380px;
-
-    @media (max-width: 1024px) {
-        order: 0;
-    }
 }
 
 .connections-grid {
@@ -836,15 +848,36 @@ mark {
 
     /* Make last odd item span full width for better balance */
     & .connection-item:last-child:nth-child(odd) {
-        grid-column: span 2;
+        grid-column: 1 / -1;
     }
 
     @media (max-width: 768px) {
         grid-template-columns: 1fr;
+    }
+}
 
-        /* Reset odd-item spanning on single-column mobile layout */
-        & .connection-item:last-child:nth-child(odd) {
-            grid-column: span 1;
+@media (max-width: 768px) {
+    .home-contacts {
+        container: contacts / inline-size;
+        min-height: auto;
+
+        & .connections-grid {
+            gap: 8px;
+
+            @container contacts (min-width: 18.5rem) {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        & .connection-item {
+            flex-direction: row;
+            min-height: 44px;
+            padding: 8px 6px;
+        }
+
+        & .conn-icon {
+            width: 18px;
+            height: 18px;
         }
     }
 }
@@ -997,12 +1030,6 @@ mark {
 .whoami-tile {
     grid-column: 2 / 9;
     grid-row: 6 / 7;
-
-    /* Bio reads as the intro: same order as the profile, which precedes it in the
-       DOM, so it lands directly after the photo/name. */
-    @media (max-width: 1024px) {
-        order: -1;
-    }
 }
 
 .whoami-bio {
