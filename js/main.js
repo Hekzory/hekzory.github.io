@@ -125,8 +125,7 @@
     new ClipboardDialog();
 
     // --- Language preference: persist switcher choice + suggest a better match ---
-    // No auto-redirect (per Google guidance): every URL stays crawlable. We only
-    // remember an explicit choice and, on a first visit whose browser language
+    // Remember an explicit choice and, on a first visit whose browser language
     // doesn't match this page, surface a dismissible one-line suggestion banner.
     (() => {
         const sw = document.getElementById('lang-switch');
@@ -160,6 +159,15 @@
         function suggest() {
             let stored = null;
             try { stored = localStorage.getItem(KEY); } catch (_) { /* private mode */ }
+            // Only the manifest launch URL follows the saved language. Consume
+            // its marker so sharing the resulting URL preserves this page.
+            if (location.pathname === '/' && location.search === '?launch=shortcut') {
+                if (stored === 'ru') {
+                    location.replace('/ru/' + location.hash);
+                    return;
+                }
+                history.replaceState(history.state, '', '/' + location.hash);
+            }
             if (stored) return; // user already chose — never nag
 
             const navs = navigator.languages || [navigator.language || ''];

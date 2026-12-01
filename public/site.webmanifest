@@ -2,7 +2,8 @@
     "name": "Oleg Tsvetkov - Software Engineer",
     "short_name": "Oleg Tsvetkov",
     "description": "Personal page of Oleg Tsvetkov, Software Engineer at VK",
-    "start_url": "/",
+    "id": "/",
+    "start_url": "/?launch=shortcut",
     "display": "standalone",
     "icons": [
         {
