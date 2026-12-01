@@ -143,6 +143,11 @@ body {
     background-attachment: fixed;
 }
 
+/* Long identifiers and headings still fit when the reader enlarges the font. */
+main {
+    overflow-wrap: anywhere;
+}
+
 /* Selection */
 ::selection {
     background: var(--primary);
@@ -789,9 +794,10 @@ li {
 }
 
 .info-row {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 16px;
     align-items: center;
     padding: 10px 8px;
     border-bottom: 1px solid color-mix(in srgb, var(--border) 30%, transparent);
@@ -814,7 +820,6 @@ li {
 
     & .value {
         color: var(--accent);
-        text-align: right;
     }
 
     &.highlight .value {
