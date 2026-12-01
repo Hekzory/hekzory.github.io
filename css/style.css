@@ -247,11 +247,29 @@ li {
     flex-shrink: 0;
     view-transition-name: waybar;
 
-    @media (max-width: 768px) {
-        padding: 0 8px;
+    @media (max-width: 48em) {
+        height: auto;
+        min-height: 44px;
+        padding: 2px 12px;
+        flex-wrap: wrap;
+        gap: 4px;
 
-        & .label {
-            display: none;
+        & .waybar-left {
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        & .workspace {
+            flex-direction: column;
+            justify-content: center;
+            min-height: 40px;
+            padding: 3px 6px;
+            gap: 2px;
+            font-size: 0.72rem;
+        }
+
+        & .waybar-right {
+            margin-inline-start: auto;
         }
     }
 }
@@ -281,7 +299,7 @@ li {
     /* Extra gap before the breadcrumb */
     min-width: 0;
 
-    @media (max-width: 768px) {
+    @media (max-width: 48em) {
         display: none;
     }
 }
@@ -387,7 +405,7 @@ li {
         border: none;
 
         /* Keep the language switcher reachable on mobile; only drop the clock. */
-        @media (max-width: 768px) {
+        @media (max-width: 48em) {
             display: none;
         }
     }
