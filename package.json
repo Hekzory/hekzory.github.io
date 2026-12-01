@@ -10,7 +10,7 @@
     "scripts": {
         "dev": "pnpm exec vite",
         "build": "pnpm exec vite build",
-        "check": "node scripts/check-dist.js && node --test scripts/indexnow-urls.test.js",
+        "check": "node scripts/check-dist.js && node --test scripts/*.test.js",
         "preview": "pnpm exec vite preview"
     },
     "devDependencies": {
