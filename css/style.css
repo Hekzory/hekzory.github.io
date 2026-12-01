@@ -622,10 +622,7 @@ li {
     min-height: 380px;
 
     @media (max-width: 1024px) {
-        /* Keep vertical layout on mobile, just adjust sizing if needed */
         min-height: auto;
-        order: -1;
-        /* Ensure profile is at top */
     }
 }
 
@@ -787,10 +784,6 @@ li {
     grid-column: 9 / 12;
     grid-row: 1 / 6;
     min-height: 380px;
-
-    @media (max-width: 1024px) {
-        order: 1;
-    }
 }
 
 .info-row {
@@ -846,10 +839,6 @@ mark {
     grid-column: 2 / 5;
     grid-row: 1 / 6;
     min-height: 380px;
-
-    @media (max-width: 1024px) {
-        order: 0;
-    }
 }
 
 .connections-grid {
@@ -1041,12 +1030,6 @@ mark {
 .whoami-tile {
     grid-column: 2 / 9;
     grid-row: 6 / 7;
-
-    /* Bio reads as the intro: same order as the profile, which precedes it in the
-       DOM, so it lands directly after the photo/name. */
-    @media (max-width: 1024px) {
-        order: -1;
-    }
 }
 
 .whoami-bio {
