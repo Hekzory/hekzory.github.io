@@ -121,6 +121,11 @@ button {
     color: inherit;
 }
 
+.clock[hidden],
+.info-row[hidden] {
+    display: none;
+}
+
 html {
     scrollbar-gutter: stable;
     scrollbar-width: thin;

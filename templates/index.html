@@ -92,21 +92,21 @@
 
                 <!-- Contact Buttons -->
                 <button class="connection-item contact-btn" data-content="hekzory" title="Discord"
-                    aria-label="Copy Discord Username" data-brand="discord">
+                    aria-label="{{t.ui.copy_discord}}" data-brand="discord">
                     <svg class="conn-icon">
                         <use href="#i-ds"></use>
                     </svg>
                     <span class="conn-label">Discord</span>
                 </button>
                 <button class="connection-item contact-btn" data-content="oleg-tsv@yandex.ru" title="Yandex"
-                    aria-label="Copy Yandex Email" data-brand="yandex">
+                    aria-label="{{t.ui.copy_yandex}}" data-brand="yandex">
                     <svg class="conn-icon">
                         <use href="#i-ya"></use>
                     </svg>
                     <span class="conn-label">Yandex</span>
                 </button>
                 <button class="connection-item contact-btn" data-content="oleg@tsv.one" title="Email"
-                    aria-label="Copy Email" data-brand="email">
+                    aria-label="{{t.ui.copy_email}}" data-brand="email">
                     <svg class="conn-icon">
                         <use href="#i-ml"></use>
                     </svg>
@@ -136,9 +136,9 @@
                     <span class="key">{{t.home.k_kernel}}</span>
                     <span class="value" id="sys-kernel">{{kernel_release}}</span>
                 </div>
-                <div class="info-row">
+                <div class="info-row" hidden>
                     <span class="key">{{t.home.k_uptime}}</span>
-                    <span class="value" id="uptime-value">{{t.home.uptime_loading}}</span>
+                    <span class="value" id="uptime-value"></span>
                 </div>
                 <div class="info-row">
                     <span class="key">{{t.home.k_position}}</span>

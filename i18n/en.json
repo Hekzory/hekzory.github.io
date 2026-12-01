@@ -13,6 +13,9 @@
         "page_resume": "Oleg Tsvetkov | Resume"
     },
     "ui": {
+        "copy_email": "Copy Email",
+        "copy_yandex": "Copy Yandex Email",
+        "copy_discord": "Copy Discord Username",
         "clipboard_title": "Clipboard Manager",
         "clipboard_copied": "Copied to clipboard:",
         "close": "Close"
@@ -30,7 +33,6 @@
         "k_uptime": "Uptime:",
         "k_position": "Position:",
         "k_resume": "My resume:",
-        "uptime_loading": "Loading...",
         "resume_link": "View resume",
         "connections": "Connections",
         "terminal_open": "Open Terminal System",

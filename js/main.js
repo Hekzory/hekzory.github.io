@@ -4,34 +4,34 @@
     const $ = document.querySelector.bind(document);
 
     // --- Clock Functionality ---
-    function updateClock() {
-        const now = new Date();
-        const hours = String(now.getHours()).padStart(2, '0');
-        const minutes = String(now.getMinutes()).padStart(2, '0');
-        const timeString = `${hours}:${minutes}`;
+    const clockModule = $('.clock');
+    if (clockModule) {
+        const clockEl = document.createElement('time');
+        clockEl.id = 'clock';
+        clockEl.className = 'label';
 
-        const clockEl = document.getElementById('clock');
-        if (clockEl) {
-            if (clockEl.textContent !== timeString) {
-                clockEl.classList.add('clock-tick');
-            }
+        function updateClock() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const timeString = `${hours}:${minutes}`;
+            if (clockEl.dateTime === timeString) return;
+            clockEl.dateTime = timeString;
             clockEl.textContent = timeString;
+            clockEl.classList.add('clock-tick');
         }
-    }
 
-    // The pulse's length lives in CSS alone: the class comes off when the
-    // animation ends. Under reduced motion there's no animation, so the class
-    // just stays on (and re-adding it next minute is a no-op).
-    document.getElementById('clock')?.addEventListener('animationend', (e) => {
-        e.currentTarget.classList.remove('clock-tick');
-    });
-
-    // Sync clock ticks to minute boundaries — display is HH:MM, so per-second updates are wasted work
-    updateClock();
-    setTimeout(() => {
         updateClock();
-        setInterval(updateClock, 60000);
-    }, 60000 - (Date.now() % 60000));
+        clockModule.append(clockEl);
+        clockModule.hidden = false;
+        clockEl.addEventListener('animationend', () => clockEl.classList.remove('clock-tick'));
+
+        // Sync the first tick to a minute boundary.
+        setTimeout(() => {
+            updateClock();
+            setInterval(updateClock, 60000);
+        }, 60000 - (Date.now() % 60000));
+    }
 
     // --- Uptime Functionality ---
     function updateUptime() {
@@ -57,6 +57,7 @@
         }
 
         uptimeEl.textContent = `${years}y ${months}m ${days}d`;
+        uptimeEl.parentElement.hidden = false;
     }
 
     // Age is shown as y/m/d, so it only changes at midnight. Sync one tick to the
