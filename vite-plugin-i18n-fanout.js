@@ -73,6 +73,9 @@ export default function i18nFanoutPlugin({ dir = "i18n" } = {}) {
             const computed = {
                 locale,
                 kernel_release: kernelRelease,
+                home_current: sib.logical === "/" ? 'aria-current="page"' : "",
+                resume_current: sib.logical === "/resume" ? 'aria-current="page"' : "",
+                articles_current: sib.logical === "/articles/" ? 'aria-current="page"' : post ? 'aria-current="location"' : "",
                 // Prefix for same-locale internal links: "" for en (root), "/ru" for ru.
                 // Use as {{base}}/resume -> /resume (en) or /ru/resume (ru); {{base}}/ -> / or /ru/.
                 base,

@@ -34,6 +34,10 @@ body:has(.terminal-tile.terminal-open) .grid-container > .tile:not(.terminal-til
     border-bottom: 1px solid var(--border);
     color: var(--fg-dim);
     font-size: 0.9rem;
+
+    & h2 {
+        font: inherit;
+    }
 }
 
 .icon-btn {

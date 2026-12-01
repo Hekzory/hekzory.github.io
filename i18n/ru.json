@@ -13,6 +13,9 @@
         "page_resume": "Олег Цветков | Резюме"
     },
     "ui": {
+        "copy_email": "Email — скопировать адрес",
+        "copy_yandex": "Yandex — скопировать адрес почты",
+        "copy_discord": "Discord — скопировать имя пользователя",
         "clipboard_title": "Буфер обмена",
         "clipboard_copied": "Скопировано в буфер:",
         "close": "Закрыть"
@@ -30,7 +33,6 @@
         "k_uptime": "Аптайм:",
         "k_position": "Должность:",
         "k_resume": "Резюме:",
-        "uptime_loading": "Загрузка...",
         "resume_link": "Открыть резюме",
         "connections": "Контакты",
         "terminal_open": "Открыть терминал",

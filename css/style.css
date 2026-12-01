@@ -121,6 +121,11 @@ button {
     color: inherit;
 }
 
+.clock[hidden],
+.info-row[hidden] {
+    display: none;
+}
+
 html {
     scrollbar-gutter: stable;
     scrollbar-width: thin;
@@ -375,7 +380,7 @@ li {
         border-color: var(--fg-dim);
     }
 
-    &.active {
+    &.workspace[aria-current] {
         background: var(--primary);
         color: var(--bg);
         font-weight: bold;
@@ -857,6 +862,26 @@ mark {
 }
 
 @media (max-width: 768px) {
+    .home-page .grid-container {
+        padding-bottom: var(--gap);
+    }
+
+    .home-page .work-tile {
+        min-height: 0;
+    }
+
+    /* A sticky footer reserves its actual height, including wrapped text and
+       the safe area. Let the viewport be its scroll container. */
+    .home-page:has(.lang-banner) {
+        overflow: visible;
+    }
+
+    .home-page .lang-banner {
+        position: sticky;
+        order: 1;
+        flex-shrink: 0;
+    }
+
     .home-contacts {
         container: contacts / inline-size;
         min-height: auto;

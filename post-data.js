@@ -152,13 +152,15 @@ export function indexCards(posts, locale, base) {
     return sortedPosts(posts)
         .map((rec) => {
             const d = postLocaleData(rec, locale);
+            const titleId = `post-title-${rec.slug}`;
             return (
-                `<li><a class="tile article-card" href="${base}/articles/${rec.slug}">` +
+                `<li class="tile article-card">` +
                 `<span class="article-card-meta"><time datetime="${esc(rec.datePublished)}">${esc(
                     displayDate(rec.datePublished, locale)
                 )}</time></span>` +
-                `<h2 class="article-card-title">${esc(d.title)}</h2>` +
-                `<p class="article-card-excerpt">${esc(d.excerpt)}</p></a></li>`
+                `<h2 class="article-card-title" id="${titleId}">` +
+                `<a href="${base}/articles/${rec.slug}" aria-labelledby="${titleId}">${esc(d.title)}</a></h2>` +
+                `<p class="article-card-excerpt">${esc(d.excerpt)}</p></li>`
             );
         })
         .join("");
