@@ -19,7 +19,7 @@
     <load src="components/icons_index.html" />
 
     <!-- Top Bar (Waybar style) -->
-    <load src="components/waybar.html" home_active="" resume_active="active" articles_active="" />
+    <load src="components/waybar.html" />
 
     <!-- Main Resume Content -->
     <main class="resume-container">
@@ -293,18 +293,7 @@
         </div>
     </main>
 
-    <dialog id="clipboard-dialog" class="clipboard">
-        <div class="wrapper">
-            <div class="dialog-header">
-                <span class="dialog-title">{{t.ui.clipboard_title}}</span>
-                <button class="close-btn" aria-label="{{t.ui.close}}">×</button>
-            </div>
-            <div class="dialog-body">
-                <p>{{t.ui.clipboard_copied}}</p>
-                <div id="clipboard-content" class="code-block"></div>
-            </div>
-        </div>
-    </dialog>
+    <load src="components/clipboard-dialog.html" />
 
     <script type="module" src="/js/main.js" defer></script>
     <load src="components/schema_resume.html" />

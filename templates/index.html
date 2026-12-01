@@ -18,7 +18,7 @@
     <load src="components/icons_index.html" />
 
     <!-- Top Bar (Waybar style) -->
-    <load src="components/waybar.html" home_active="active" resume_active="" articles_active="" />
+    <load src="components/waybar.html" />
 
     <!-- Main Grid Layout -->
     <main class="grid-container">
@@ -36,7 +36,7 @@
                 </div>
                 <div class="profile-details">
                     <h1 class="name-shimmer p-name">{{t.person.name}}</h1>
-                    <h2 class="role p-job-title">{{t.home.role}}</h2>
+                    <p class="role p-job-title">{{t.home.role}}</p>
                     <p class="location">📍 <span class="p-locality">{{t.home.locality}}</span>, <span class="p-country-name">{{t.home.country}}</span></p>
                 </div>
             </div>
@@ -48,7 +48,7 @@
                 <svg class="tile-icon">
                     <use href="#i-term"></use>
                 </svg>
-                <span class="tile-title">$ whoami</span>
+                <h2 class="tile-title">$ whoami</h2>
             </div>
             <p class="tile-content whoami-bio">{{t.home.bio}}</p>
         </article>
@@ -59,7 +59,7 @@
                 <svg class="tile-icon">
                     <use href="#i-conn"></use>
                 </svg>
-                <span class="tile-title">{{t.home.connections}}</span>
+                <h2 class="tile-title">{{t.home.connections}}</h2>
             </div>
             <div class="tile-content connections-grid">
                 <!-- Social Links -->
@@ -121,7 +121,7 @@
                 <svg class="tile-icon">
                     <use href="#i-sys"></use>
                 </svg>
-                <span class="tile-title">{{t.home.sysinfo}}</span>
+                <h2 class="tile-title">{{t.home.sysinfo}}</h2>
             </div>
             <div class="tile-content">
                 <div class="info-row">
@@ -166,7 +166,7 @@
              accessibility tree until terminal.js opens it. -->
         <article class="tile terminal-tile" inert>
             <div class="terminal-header">
-                <span>{{t.home.terminal_title}}</span>
+                <h2>{{t.home.terminal_title}}</h2>
                 <button id="terminal-close" class="icon-btn" aria-label="{{t.home.terminal_close}}">
                     <svg class="icon">
                         <use href="#i-x"></use>
@@ -180,18 +180,7 @@
 
     </main>
 
-    <dialog id="clipboard-dialog" class="clipboard">
-        <div class="wrapper">
-            <div class="dialog-header">
-                <span class="dialog-title">{{t.ui.clipboard_title}}</span>
-                <button class="close-btn" aria-label="{{t.ui.close}}">×</button>
-            </div>
-            <div class="dialog-body">
-                <p>{{t.ui.clipboard_copied}}</p>
-                <div id="clipboard-content" class="code-block"></div>
-            </div>
-        </div>
-    </dialog>
+    <load src="components/clipboard-dialog.html" />
 
     <script type="module" src="/js/main.js" defer></script>
     <load src="components/schema.html" />
