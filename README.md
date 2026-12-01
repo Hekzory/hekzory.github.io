@@ -10,7 +10,7 @@ GitHub-репозиторий сайта-визитки
 </h1>
 
 <p align="center">
-<img height="400" src="https://tsv.one/preview.png" alt="banner">
+<img height="400" src="./public/preview.jpg" alt="Главная страница Олега Цветкова">
 </p>
 
 <p align="center">
