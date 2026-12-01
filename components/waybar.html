@@ -1,18 +1,18 @@
 <header class="waybar">
     <nav class="waybar-left" aria-label="{{t.nav.primary_aria}}">
-        <a href="{{base}}/" class="module workspace {=$home_active}" aria-label="{{t.nav.home}}">
+        <a href="{{base}}/" class="module workspace" {{home_current}} aria-label="{{t.nav.home}}">
             <svg class="icon" aria-hidden="true">
                 <use href="#i-logo"></use>
             </svg>
             <span class="label">{{t.nav.home}}</span>
         </a>
-        <a href="{{base}}/resume" class="module workspace {=$resume_active}" aria-label="{{t.nav.resume}}">
+        <a href="{{base}}/resume" class="module workspace" {{resume_current}} aria-label="{{t.nav.resume}}">
             <svg class="icon" aria-hidden="true">
                 <use href="#i-resume"></use>
             </svg>
             <span class="label">{{t.nav.resume}}</span>
         </a>
-        <a href="{{base}}/articles/" class="module workspace {=$articles_active}" aria-label="{{t.nav.articles}}">
+        <a href="{{base}}/articles/" class="module workspace" {{articles_current}} aria-label="{{t.nav.articles}}">
             <svg class="icon" aria-hidden="true">
                 <use href="#i-articles"></use>
             </svg>
@@ -32,11 +32,10 @@
             <a class="lang-link {{en_active}}" href="{{en_href}}" hreflang="en" lang="en" {{en_current}}>EN</a>
             <a class="lang-link {{ru_active}}" href="{{ru_href}}" hreflang="ru" lang="ru" {{ru_current}}>RU</a>
         </nav>
-        <div class="module clock" aria-label="Clock">
+        <div class="module clock" hidden>
             <svg class="icon" aria-hidden="true">
                 <use href="#i-clk"></use>
             </svg>
-            <span id="clock" class="label">00:00</span>
         </div>
     </div>
 </header>
