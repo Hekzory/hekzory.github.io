@@ -13,8 +13,8 @@
 //   naive meta/OG scrapers read quoted attributes, and an unquoted
 //   `content=https://tsv.one/>` looks self-closing to anything that isn't a
 //   spec parser.
-// - minifyCSS / minifyJS: the CSP allows no inline styles or scripts, so there
-//   is nothing for them to do.
+// - minifyCSS / minifyJS: preserve the CSP hash of the inline View Transition
+//   rule. Executable scripts ship as external files.
 // - removeEmptyElements / collapseInlineTagWhitespace: they change what renders
 //   (icon-only elements, spaces between inline elements).
 // minifyJSON keeps JSON <script> blocks (JSON-LD, speculation rules) compact
