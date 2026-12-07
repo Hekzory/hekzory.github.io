@@ -3,6 +3,7 @@
 //
 // What it verifies, per built page:
 //   - <html lang>, <title>, <link rel="canonical"> are present;
+//   - the View Transition rule matches its CSP hash and the render target exists;
 //   - every <script type="application/ld+json"> and type="speculationrules"
 //     block is valid JSON (a broken one silently disables structured data);
 //   - every same-site href/src (root-relative or https://tsv.one/...) resolves
@@ -14,6 +15,7 @@
 // resolves the same way. And every letter/digit/mark in the visible text of
 // every page is in the subset web font (see assets-src/README.md): a missing
 // one wouldn't break the page, it would quietly render in the fallback face.
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import path from "node:path";
@@ -179,6 +181,15 @@ for (const file of files.filter((f) => f.endsWith(".html"))) {
     if (!/<title>[^<]+<\/title>/.test(html)) problems.push(`${rel}: missing <title>`);
     if (!/<link rel="canonical" href="https:\/\/tsv\.one\//.test(html)) problems.push(`${rel}: missing canonical`);
 
+    const transitionStyle = html.match(/<style>(@view-transition[^<]+)<\/style>/)?.[1];
+    if (!transitionStyle) {
+        problems.push(`${rel}: missing inline View Transition rule`);
+    } else {
+        const csp = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1];
+        const hash = createHash("sha256").update(transitionStyle).digest("base64");
+        if (!csp?.includes(`'sha256-${hash}'`)) problems.push(`${rel}: View Transition rule does not match its CSP hash`);
+    }
+
     for (const m of html.matchAll(/<script type="(application\/ld\+json|speculationrules)">([\s\S]*?)<\/script>/g)) {
         try {
             JSON.parse(m[2]);
@@ -204,6 +215,9 @@ for (const file of files.filter((f) => f.endsWith(".html"))) {
     // <symbol>s a page doesn't <use> (vite-plugin-html-minify.js), so a
     // reference it missed would render as an empty icon.
     const ids = new Set(Array.from(html.matchAll(/\sid="([^"]+)"/g), (m) => m[1]));
+    const renderTarget = html.match(/<link rel="expect" blocking="render" href="#([^"]+)">/)?.[1];
+    if (!ids.has(renderTarget)) problems.push(`${rel}: missing render-blocking link or its target`);
+
     for (const m of html.matchAll(/<use\b[^>]*\shref="#([^"]+)"/g)) {
         if (!ids.has(m[1])) problems.push(`${rel}: <use href="#${m[1]}"> has no matching id on the page`);
     }

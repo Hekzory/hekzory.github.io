@@ -1,19 +1,17 @@
 import fs from "fs/promises";
 import { existsSync } from "node:fs";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import path from "path";
 import { siblings, localeOf, abs, availableLocales } from "./i18n-paths.js";
 import { resolvePageMeta, pick } from "./meta-resolve.js";
 import { pageLastMod } from "./page-lastmod.js";
 import { loadPosts, postSlug, postLocaleData } from "./post-data.js";
 
-// Dev server only. Vite's client injects JS-imported CSS as <style> elements
-// and keeps an HMR WebSocket open; neither passes the production policy, and a
-// blocked <style> fails silently (the terminal drawer just rendered unstyled).
-// The client stamps whatever nonce it finds in <meta property="csp-nonce"> on
-// everything it injects, so a per-request nonce keeps dev on the production
-// policy's shape instead of 'unsafe-inline'. Never reaches the build.
-function devCsp(csp, nonce) {
+// Make the navigation opt-in available before external stylesheets arrive.
+const VIEW_TRANSITION_CSS = "@view-transition{navigation:auto}";
+const VIEW_TRANSITION_HASH = `'sha256-${createHash("sha256").update(VIEW_TRANSITION_CSS).digest("base64")}'`;
+
+function pageCsp(csp, nonce) {
     const directives = new Map();
     for (const d of csp.split(";")) {
         const [name, ...values] = d.trim().split(/\s+/);
@@ -24,8 +22,13 @@ function devCsp(csp, nonce) {
         const base = directives.get(name) ?? directives.get("default-src") ?? [];
         directives.set(name, [...new Set([...base.filter((v) => v !== "'none'"), ...extra])]);
     };
-    allow("style-src", `'nonce-${nonce}'`);
-    allow("connect-src", "'self'", "ws:", "wss:");
+    const styleDirective = directives.has("style-src-elem") ? "style-src-elem" : "style-src";
+    if (directives.has(styleDirective) || directives.has("default-src")) {
+        allow(styleDirective, VIEW_TRANSITION_HASH);
+        // Vite adds this nonce to styles it injects for HMR in development.
+        if (nonce) allow(styleDirective, `'nonce-${nonce}'`);
+    }
+    if (nonce) allow("connect-src", "'self'", "ws:", "wss:");
     return [...directives].map(([name, values]) => [name, ...values].join(" ")).join("; ");
 }
 
@@ -138,21 +141,25 @@ export default function htmlMetaPlugin(options = {}) {
                 .replace(/<title>[^<]*<\/title>/i, () => `<title>${escapeText(pageTitle)}</title>`)
                 .replace(/<meta name="viewport"[^>]*>/i, () => `<meta name="viewport" content="${defaultViewport}">`);
 
-            // First in <head>, in this order: the charset, then the two policies,
-            // which only govern what comes after them. Both ship as meta tags
+            // The charset and policies come first in <head>. The policies
+            // only govern what comes after them. Both ship as meta tags
             // because GitHub Pages cannot send custom HTTP headers (frame-ancestors
             // is ignored in meta CSP, so it's omitted); both overridable via
             // meta.json.
             add("meta", { charset: defaultCharset }, "head-prepend");
             const referrer = meta.referrer || metaData.referrer;
             if (referrer) add("meta", { name: "referrer", content: referrer }, "head-prepend");
-            let csp = meta.csp || metaData.csp;
-            if (csp && isDev) {
-                const nonce = randomBytes(16).toString("base64");
-                csp = devCsp(csp, nonce);
-                add("meta", { property: "csp-nonce", nonce });
+            const csp = meta.csp || metaData.csp;
+            if (csp) {
+                const nonce = isDev ? randomBytes(16).toString("base64") : null;
+                add("meta", { "http-equiv": "Content-Security-Policy", content: pageCsp(csp, nonce) }, "head-prepend");
+                if (nonce) add("meta", { property: "csp-nonce", nonce });
             }
-            if (csp) add("meta", { "http-equiv": "Content-Security-Policy", content: csp }, "head-prepend");
+
+            // Wait for the heading before revealing the new document.
+            add("meta", { name: "color-scheme", content: meta.colorScheme || metaData.colorScheme || "dark" }, "head-prepend");
+            add("link", { rel: "expect", blocking: "render", href: "#page-title" }, "head-prepend");
+            tags.push({ tag: "style", children: VIEW_TRANSITION_CSS, injectTo: "head-prepend" });
 
             // Crawler directives, only when a page opts in (e.g. 404).
             if (robots) name("robots", robots);
@@ -203,9 +210,6 @@ export default function htmlMetaPlugin(options = {}) {
             // Only advertise the alternate locale when it actually exists.
             if (have[altLocale]) property("og:locale:alternate", ogLocaleAlt);
             name("theme-color", meta.themeColor || metaData.themeColor);
-
-            // Color scheme hint (helps UA pick native UI colors)
-            name("color-scheme", meta.colorScheme || metaData.colorScheme || "dark");
 
             // Twitter card (uses same meta values by default)
             name("twitter:card", meta.twitterCard || metaData.twitterCard || "summary_large_image");

@@ -127,6 +127,12 @@ button {
 }
 
 html {
+    /* Keep the viewport dark even before the body is available for a snapshot. */
+    background-color: var(--bg);
+    background-image:
+        radial-gradient(circle at 10% 20%, color-mix(in srgb, var(--primary) 5%, transparent) 0%, transparent 40%),
+        radial-gradient(circle at 90% 80%, color-mix(in srgb, var(--secondary) 5%, transparent) 0%, transparent 40%);
+    background-attachment: fixed;
     scrollbar-gutter: stable;
     scrollbar-width: thin;
     scrollbar-color: var(--fg-dim) var(--bg-dark);
@@ -135,17 +141,12 @@ html {
 }
 
 body {
-    background-color: var(--bg);
     color: var(--fg);
     font-family: var(--font-mono);
     min-height: 100vh;
     /* Tiling WM feel */
     display: flex;
     flex-direction: column;
-    background-image:
-        radial-gradient(circle at 10% 20%, color-mix(in srgb, var(--primary) 5%, transparent) 0%, transparent 40%),
-        radial-gradient(circle at 90% 80%, color-mix(in srgb, var(--secondary) 5%, transparent) 0%, transparent 40%);
-    background-attachment: fixed;
 }
 
 /* Long identifiers and headings still fit when the reader enlarges the font. */
@@ -224,15 +225,7 @@ li {
     border-radius: 2px;
 }
 
-/* --- Cross-document View Transitions (progressive enhancement) ---
-   Same-origin MPA navigations (home <-> resume <-> 404) crossfade instead of
-   hard-cutting. The shared waybar persists in place and the avatar disc morphs
-   across the navigation (view-transition-name on .waybar and
-   .profile-image-container). Unsupported browsers just navigate normally. */
-@view-transition {
-    navigation: auto;
-}
-
+/* The document head opts into cross-document View Transitions. */
 @media (prefers-reduced-motion: reduce) {
 
     ::view-transition-group(*),
