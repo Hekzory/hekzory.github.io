@@ -1,0 +1,22 @@
+/**
+ * Weighted random selection — shared by scenario & easter egg pickers.
+ * Accepts an array of objects with a `weight` property.
+ * Returns null for empty arrays.
+ */
+export function weightedRandom(items, random = Math.random) {
+    if (items.length === 0) return null;
+    const total = items.reduce((s, i) => s + i.weight, 0);
+    let r = random() * total;
+    for (const item of items) {
+        r -= item.weight;
+        if (r <= 0) return item;
+    }
+    return items[0];
+}
+
+// A visit, time or timezone can match on every open. Keep ordinary programs
+// reachable by giving all eligible Easter eggs together a 20% chance.
+export function selectEasterEgg(eggs, random = Math.random) {
+    if (random() >= 0.2) return null;
+    return weightedRandom(Object.values(eggs).filter(egg => egg.condition()), random);
+}

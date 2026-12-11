@@ -4,6 +4,7 @@
 // separate CSS file and loads it before the module runs), so pages that never
 // open the terminal never download them.
 import "../css/terminal.css";
+import { selectEasterEgg, weightedRandom } from './terminal-program.js';
 
 let SYS;
 
@@ -30,22 +31,6 @@ const store = {
     },
 };
 const visitCount = () => parseInt(store.get('terminal_visits') || '0', 10);
-
-/**
- * Weighted random selection — shared by scenario & easter egg pickers.
- * Accepts an array of objects with a `weight` property.
- * Returns null for empty arrays.
- */
-const weightedRandom = (items) => {
-    if (items.length === 0) return null;
-    const total = items.reduce((s, i) => s + i.weight, 0);
-    let r = Math.random() * total;
-    for (const item of items) {
-        r -= item.weight;
-        if (r <= 0) return item;
-    }
-    return items[0];
-};
 
 /**
  * Virtual File System - Realistic Linux-like directory structure
@@ -683,7 +668,7 @@ class Terminal {
         const { signal } = this.abortController;
 
         try {
-            const easterEgg = this.selectEasterEgg();
+            const easterEgg = selectEasterEgg(EASTER_EGGS);
             if (easterEgg) {
                 await this.playScenario(easterEgg, signal);
             } else {
@@ -716,13 +701,6 @@ class Terminal {
             this.printPrompt();
             this.state = 'idle';
         }
-    }
-
-    selectEasterEgg() {
-        const eligible = Object.entries(EASTER_EGGS)
-            .filter(([_, egg]) => egg.condition())
-            .map(([name, egg]) => ({ name, ...egg }));
-        return weightedRandom(eligible);
     }
 
     selectScenario(exclude = new Set()) {
