@@ -12,6 +12,7 @@
 // src or an include cycle fails the build.
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { refreshSiteData } from "./site-data.js";
 
 const LOAD_RE = /<load((?:\s+[\w-]+="[^"]*")+)\s*\/>/gi;
 const ATTR_RE = /([\w-]+)="([^"]*)"/g;
@@ -34,14 +35,11 @@ export function expandLoads(root, html, onFile = () => {}, parents = []) {
     });
 }
 
-export default function injectHtmlPlugin() {
-    let root = process.cwd();
+export default function injectHtmlPlugin(site) {
+    const { root } = site;
     const included = new Set(); // absolute paths of every included file so far
     return {
         name: "vite-plugin-html-inject",
-        configResolved(config) {
-            root = config.root;
-        },
         transformIndexHtml: {
             order: "pre",
             handler: (html) => expandLoads(root, html, (file) => included.add(path.posix.join(root, file))),
@@ -49,7 +47,10 @@ export default function injectHtmlPlugin() {
         // Dev: an edited partial reloads every open page. Vite's own reload for an
         // .html change only targets the page at that path, which no page has.
         hotUpdate({ file }) {
-            if (included.has(file)) this.environment.hot.send({ type: "full-reload", path: "*" });
+            if (this.environment.name !== "client") return;
+            if (refreshSiteData(site, file) || included.has(file)) {
+                this.environment.hot.send({ type: "full-reload", path: "*" });
+            }
         },
     };
 }

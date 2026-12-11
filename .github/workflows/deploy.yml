@@ -1,4 +1,4 @@
-# Builds the site on every push and PR; deploys dist/ to GitHub Pages on push to main.
+# Build PRs and manual runs on any ref. Publish only from the main branch.
 
 name: Build & Deploy
 
@@ -82,14 +82,14 @@ jobs:
           echo "urls=$urls" >> "$GITHUB_OUTPUT"
           echo "IndexNow URLs for this deploy: $urls"
       - uses: actions/upload-pages-artifact@v5
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist
           # without this the artifact silently drops dist/.well-known
           include-hidden-files: true
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     # Same runner choice as build.
     runs-on: ${{ github.actor == github.repository_owner && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
