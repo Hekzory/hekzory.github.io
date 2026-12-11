@@ -43,7 +43,8 @@
         local("Liberation Mono"), local("LiberationMono"),
         local("Noto Sans Mono"), local("NotoSansMono-Regular"),
         local("Roboto Mono"), local("RobotoMono-Regular"),
-        local("Courier New"), local("CourierNewPSMT");
+        local("Courier New"), local("CourierNewPSMT"),
+        local("Adwaita Mono"), local("AdwaitaMono-Regular");
     size-adjust: 116.67%;
     ascent-override: 85.71%;
     descent-override: 17.14%;
