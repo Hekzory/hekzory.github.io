@@ -1,6 +1,6 @@
 {
     "person": { "name": "Олег Цветков", "given": "Олег", "family": "Цветков", "name_alt": "Oleg Tsvetkov" },
-    "nav": { "home": "ГЛАВНАЯ", "resume": "РЕЗЮМЕ", "articles": "СТАТЬИ", "primary_aria": "Основная навигация", "breadcrumb_aria": "Навигационная цепочка" },
+    "nav": { "skip": "Перейти к содержимому", "home": "ГЛАВНАЯ", "resume": "РЕЗЮМЕ", "articles": "СТАТЬИ", "primary_aria": "Основная навигация", "breadcrumb_aria": "Навигационная цепочка" },
     "lang": {
         "switch_aria": "Сменить язык",
         "banner": "Read in English →",

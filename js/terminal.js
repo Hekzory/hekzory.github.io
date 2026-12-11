@@ -656,6 +656,7 @@ class Terminal {
     constructor(element) {
         this.element = element;
         this.fs = createFileSystem();
+        this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
         this.currentPath = ['~'];
         this.currentGitBranch = null;
         this.state = 'idle';
@@ -906,7 +907,7 @@ class Terminal {
         let currentText = '';
 
         // Use textContent during typing — avoids HTML parse/serialize per keystroke
-        for (let i = 0; i < text.length; i++) {
+        for (let i = 0; i < text.length && !this.reducedMotion.matches; i++) {
             if (signal && signal.aborted) {
                 this.isTyping = false;
                 return;
@@ -931,7 +932,7 @@ class Terminal {
         }
 
         // Apply syntax highlighting once at the end
-        injectHTML(cmdSpan, this.highlightCommand(currentText));
+        injectHTML(cmdSpan, this.highlightCommand(text));
         await this.wait(150);
 
         const cursor = line.querySelector('.cursor');
@@ -1094,10 +1095,12 @@ class Terminal {
     }
 
     scrollToBottom() {
-        this.element.scrollTop = this.element.scrollHeight;
+        // A static transcript starts at the first line and can be read at any pace.
+        if (!this.reducedMotion.matches) this.element.scrollTop = this.element.scrollHeight;
     }
 
     wait(ms) {
+        if (this.reducedMotion.matches) return;
         return new Promise((resolve, reject) => {
             const ac = this.abortController;
             const onDone = () => {
@@ -1176,6 +1179,11 @@ export function initTerminal(systemConfig) {
     };
 
     terminalCloseBtn.addEventListener('click', closeTerminal);
+    // Keep the drawer non-modal. Once focus reaches a background control,
+    // uncover it without redirecting focus back to the opener.
+    document.addEventListener('focusin', (e) => {
+        if (!terminalTile.contains(e.target)) closeTerminal();
+    });
     narrowScreen.addEventListener('change', (e) => {
         if (e.matches) closeTerminal();
     });

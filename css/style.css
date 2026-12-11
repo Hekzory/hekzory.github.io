@@ -236,6 +236,26 @@ li {
     }
 }
 
+/* First Tab goes to the skip link without shifting the bar. */
+.skip-link {
+    position: absolute;
+    inset: 4px auto auto 4px;
+    z-index: 1;
+    max-width: calc(100% - 8px);
+    padding: 8px;
+    background: var(--bg-dark);
+    color: var(--primary);
+    overflow-wrap: anywhere;
+
+    &:not(:focus) {
+        clip-path: inset(50%);
+    }
+}
+
+main:focus-visible {
+    outline-offset: -2px;
+}
+
 /* --- Waybar --- */
 .waybar {
     height: var(--bar-height);
