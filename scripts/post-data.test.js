@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { generateShells } from "../post-data.js";
+import { generateShells, sortedPosts } from "../post-data.js";
 
 const fields = { title: "Test", description: "Test description", excerpt: "Test excerpt" };
 const post = { datePublished: "2024-02-29T18:00:00+03:00", en: fields, ru: fields };
@@ -67,4 +67,13 @@ test("publication data and localized prose are checked before writing shells", (
     writeFileSync(join(root, "ru/articles/content/test.html"), " ");
     assert.throws(() => generateShells(root), /ru\/articles\/content\/test.html: missing or empty prose/);
     assert.ok(!existsSync(join(root, "articles/test.html")));
+});
+
+test("posts sort newest first across midnight and break equal UTC instants by slug", () => {
+    const posts = {
+        west: { slug: "west", datePublished: "2026-03-04T17:15:00-04:00" },
+        east: { slug: "east", datePublished: "2026-03-05T00:15:00+03:00" },
+        latest: { slug: "latest", datePublished: "2026-03-04T22:15:00Z" },
+    };
+    assert.deepEqual(sortedPosts(posts).map((post) => post.slug), ["latest", "east", "west"]);
 });

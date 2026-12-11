@@ -137,14 +137,11 @@ function displayDate(iso, locale) {
     return fmt.format(date).replace(/\s*г\.$/, "");
 }
 
-// Posts newest-first, for listings (ISO dates sort lexically); slug breaks ties
-// so equal-date posts have a stable, filesystem-independent order. Exported so
-// the feed plugin orders entries exactly like the index cards do.
+// Cards, ItemList and Atom share the same newest-first order. Compare
+// publication times in UTC and break ties by slug across time zones.
 export function sortedPosts(posts) {
     return Object.values(posts).sort(
-        (a, b) =>
-            (b.datePublished || "").localeCompare(a.datePublished || "") ||
-            a.slug.localeCompare(b.slug)
+        (a, b) => Date.parse(b.datePublished) - Date.parse(a.datePublished) || a.slug.localeCompare(b.slug)
     );
 }
 
