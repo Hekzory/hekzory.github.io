@@ -634,18 +634,11 @@ class Terminal {
         this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
         this.currentPath = ['~'];
         this.currentGitBranch = null;
-        this.state = 'idle';
-        this.isTyping = false;
         this.maxLines = 50;
         this.abortController = null;
 
-        this.trackVisit();
-        this.batteryReady = readBattery();
-    }
-
-    trackVisit() {
         store.set('terminal_visits', String(visitCount() + 1));
-        store.set('terminal_last_visit', new Date().toISOString());
+        this.batteryReady = readBattery();
     }
 
     /**
@@ -654,7 +647,6 @@ class Terminal {
     async start() {
         if (!this.element) return;
 
-        this.state = 'playing';
         this.abortController = new AbortController();
         const { signal } = this.abortController;
 
@@ -692,7 +684,6 @@ class Terminal {
             this.currentPath = ['~'];
             this.currentGitBranch = null;
             this.printPrompt();
-            this.state = 'idle';
         }
     }
 
@@ -749,7 +740,6 @@ class Terminal {
 
         switch (cmd) {
             case 'ls':
-            case 'ls -la':
                 return this.formatLs(this.resolvePath(this.currentPath).children);
             case 'cat':
                 if (args[0]) {
@@ -856,8 +846,6 @@ class Terminal {
      * Type a command with animation
      */
     async typeCommand(text, signal) {
-        this.isTyping = true;
-
         const line = document.createElement('div');
         line.className = 'line posh-prompt-block';
         injectHTML(line, this.generatePromptHTML(true, true));
@@ -871,10 +859,7 @@ class Terminal {
 
         // Use textContent during typing — avoids HTML parse/serialize per keystroke
         for (let i = 0; i < text.length && !this.reducedMotion.matches; i++) {
-            if (signal && signal.aborted) {
-                this.isTyping = false;
-                return;
-            }
+            if (signal && signal.aborted) return;
 
             let delay = 35 + Math.random() * 45;
             if (text[i - 1] === ' ') delay += 40;
@@ -900,8 +885,6 @@ class Terminal {
 
         const cursor = line.querySelector('.cursor');
         if (cursor) cursor.remove();
-
-        this.isTyping = false;
     }
 
     randomChar() {
@@ -1086,7 +1069,6 @@ class Terminal {
         if (this.abortController) {
             this.abortController.abort();
         }
-        this.state = 'idle';
     }
 
     reset() {

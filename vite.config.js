@@ -37,7 +37,7 @@ export default defineConfig({
         // Final HTML minification (generateBundle, after every transform above);
         // it also compacts the inline JSON-LD and speculation rules.
         htmlMinifyPlugin(),
-        // Dev server only: GitHub Pages-style clean URLs.
+        // Dev + preview only: GitHub Pages-style directory indexes.
         cleanUrlsPlugin(),
         // Dev + preview only: Chrome DevTools workspace probe (silences its console noise).
         devtoolsJsonPlugin(),
