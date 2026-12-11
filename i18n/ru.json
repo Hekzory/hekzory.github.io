@@ -1,6 +1,6 @@
 {
     "person": { "name": "Олег Цветков", "given": "Олег", "family": "Цветков", "name_alt": "Oleg Tsvetkov" },
-    "nav": { "home": "ГЛАВНАЯ", "resume": "РЕЗЮМЕ", "articles": "СТАТЬИ", "primary_aria": "Основная навигация", "breadcrumb_aria": "Навигационная цепочка" },
+    "nav": { "skip": "Перейти к содержимому", "home": "ГЛАВНАЯ", "resume": "РЕЗЮМЕ", "articles": "СТАТЬИ", "primary_aria": "Основная навигация", "breadcrumb_aria": "Навигационная цепочка" },
     "lang": {
         "switch_aria": "Сменить язык",
         "banner": "Read in English →",
@@ -36,6 +36,7 @@
         "resume_link": "Открыть резюме",
         "connections": "Контакты",
         "terminal_open": "Открыть терминал",
+        "terminal_reload": "Терминал недоступен. Перезагрузить страницу",
         "terminal_title": "Терминал",
         "terminal_close": "Закрыть терминал"
     },

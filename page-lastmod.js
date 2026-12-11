@@ -194,15 +194,27 @@ export function pageLastMod(root, entryRel, { meta = {}, i18nDir = "i18n", build
     const slug = postSlug(entryRel);
     const contentFiles = files.filter((f) => !isChrome(f, slug !== null));
     const keys = [...new Set(contentFiles.flatMap((f) => [...keysByFile.get(f)]))];
-    // The articles index is built from {{article_list}}/{{article_items}} (not a
+    // Schema translations used to be visible to the HTML token scanner.
+    // Keep these dependencies when JSON-LD is assembled from objects.
+    const profile = /^(?:ru\/)?(index|resume)\.html$/.exec(entryRel.replace(/\\/g, "/"));
+    if (profile) {
+        keys.push("person", "home.role", "schema.site_desc", "schema.person_desc",
+            "resume.edu.school", "resume.edu.degree", "resume.edu.honors");
+        if (profile[1] === "resume") keys.push("schema.page_resume", "art.crumb_home", "resume.crumb");
+        else keys.push("schema.page_home");
+    }
+    // The articles index is built from {{article_list}}/{{index_ld}} (not a
     // <load> graph the walker sees), so fold every post record's date in — adding
     // or editing a post must freshen the index too.
     const isArticleIndex = /^(?:ru\/)?articles\/index\.html$/.test(entryRel.replace(/\\/g, "/"));
+    if (isArticleIndex) keys.push("person.name", "art.crumb_home");
     const postDates = isArticleIndex
         ? Object.keys(loadPosts(root)).map((s) => fileLastMod(`articles/${s}.post.json`))
         : [];
     const candidates = [
         ...contentFiles.map(fileLastMod),
+        profile || isArticleIndex ? fileLastMod("json-ld.js") : null,
+        profile ? jsonSubtreeLastMod("meta.json", ["authorEmail"]) : null,
         slug ? fileLastMod(`articles/${slug}.post.json`) : null,
         ...postDates,
         jsonSubtreeLastMod(path.posix.join(i18nDir, `${locale}.json`), keys),

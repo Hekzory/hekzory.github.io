@@ -8,6 +8,7 @@
 
 import { readdirSync, readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import path from "node:path";
+import { jsonLd } from "./json-ld.js";
 import { pick } from "./meta-resolve.js";
 
 // Slugs become filesystem paths, URL segments, an HTML attribute, and JSON-LD
@@ -15,25 +16,21 @@ import { pick } from "./meta-resolve.js";
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 
 // HTML text / double-quoted-attribute escape for record strings.
-const esc = (s) =>
+export const esc = (s) =>
     String(s)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
 
-// Make an already-stringified JSON blob safe to sit inside a <script> element:
-// escape "<" (0x3c, so "</script>" can't close it early) and the two JS line
-// separators (0x2028/0x2029). All stay valid JSON — the \uXXXX escapes parse
-// back. Codepoints are compared numerically so no literal control char appears
-// in this source.
-const scriptSafe = (json) =>
-    json.replace(/[\s\S]/g, (c) => {
-        const n = c.charCodeAt(0);
-        return n === 0x3c || n === 0x2028 || n === 0x2029
-            ? "\\u" + n.toString(16).padStart(4, "0")
-            : c;
-    });
+// Atom timestamps must include an offset. Date.parse accepts dates such as
+// February 30 and rolls them into March, so round-trip the calendar day too.
+export function isTimestamp(value) {
+    return typeof value === "string" &&
+        /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
+        Number.isFinite(Date.parse(value)) &&
+        new Date(value.slice(0, 10)).toISOString().slice(0, 10) === value.slice(0, 10);
+}
 
 // All posts as { slug: record }, read fresh from articles/*.post.json. The
 // records are tiny and few, so we don't cache (keeps `vite dev` honest when a
@@ -41,13 +38,8 @@ const scriptSafe = (json) =>
 // is validated so it can never break a path, attribute, URL, or JSON-LD string.
 export function loadPosts(root) {
     const dir = path.resolve(root, "articles");
-    const out = {};
-    let files = [];
-    try {
-        files = readdirSync(dir).filter((f) => f.endsWith(".post.json"));
-    } catch {
-        return out;
-    }
+    const out = Object.create(null);
+    const files = readdirSync(dir).filter((f) => f.endsWith(".post.json"));
     for (const f of files) {
         const fallback = f.slice(0, -".post.json".length);
         let rec;
@@ -56,9 +48,18 @@ export function loadPosts(root) {
         } catch (e) {
             throw new Error(`[posts] ${f}: ${e.message}`);
         }
-        rec.slug = rec.slug || fallback;
+        if (!rec || typeof rec !== "object" || Array.isArray(rec)) throw new Error(`[posts] ${f}: expected an object`);
+        if (rec.slug === undefined) rec.slug = fallback;
         if (!SLUG_RE.test(rec.slug)) {
             throw new Error(`[posts] ${f}: invalid slug "${rec.slug}" (use lowercase letters, digits, and hyphens)`);
+        }
+        if (rec.slug === "index" || rec.slug === "404") {
+            throw new Error(`[posts] ${f}: reserved slug "${rec.slug}"`);
+        }
+        // One filename per route also makes duplicate slugs impossible.
+        if (rec.slug !== fallback) throw new Error(`[posts] ${f}: slug must match filename "${fallback}"`);
+        if (!isTimestamp(rec.datePublished)) {
+            throw new Error(`[posts] ${f}: datePublished must be a timestamp with a timezone`);
         }
         out[rec.slug] = rec;
     }
@@ -166,22 +167,14 @@ export function indexCards(posts, locale, base) {
         .join("");
 }
 
-// The JSON-LD ItemList entries for the articles index (newest-first). Each item
-// is JSON-encoded then script-safed, so a title can never break the JSON or the
-// surrounding <script> element. (slug is validated, so the url is safe.)
+// Keep the ItemList in the same order as the visible cards.
 export function indexItems(posts, locale, origin, base) {
-    return sortedPosts(posts)
-        .map((rec, i) =>
-            scriptSafe(
-                JSON.stringify({
-                    "@type": "ListItem",
-                    position: i + 1,
-                    url: `${origin}${base}/articles/${rec.slug}`,
-                    name: postLocaleData(rec, locale).title,
-                })
-            )
-        )
-        .join(", ");
+    return sortedPosts(posts).map((rec, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        url: `${origin}${base}/articles/${rec.slug}`,
+        name: postLocaleData(rec, locale).title,
+    }));
 }
 
 // The complete inline JSON-LD (@graph: BlogPosting + BreadcrumbList) for a post,
@@ -238,7 +231,7 @@ export function buildPostJsonLd({ record, locale, canonical, origin, base, blogN
             ],
         },
     ];
-    return scriptSafe(JSON.stringify({ "@context": "https://schema.org", "@graph": graph }));
+    return jsonLd(graph);
 }
 
 // One-line route shell for an article post. Vite's MPA needs an HTML entry per
@@ -249,35 +242,52 @@ export function buildPostJsonLd({ record, locale, canonical, origin, base, blogN
 const shell = (content) =>
     `<load src="templates/article-post.html" content="${content}" />\n`;
 
-// Regenerate the per-post route shells from the manifest, pruning any stale ones
-// (a deleted record) so the route list always mirrors articles/*.post.json. A
-// locale's shell is written only when its prose partial exists, which makes a
-// single-language post buildable (the absent locale drops out of hreflang/og/
-// sitemap downstream); a record with no prose at all fails loud, naming itself.
-// The index shells (articles/index.html, ru/articles/index.html) are real source
-// and preserved. Called from vite.config before entries are scanned.
+// Validate the full plan before changing anything. Only an exact shell for
+// its own path is ours to remove. A hand-written draft can coexist with the
+// generated files, but must never become a build entry or be overwritten.
 export function generateShells(root) {
     const posts = loadPosts(root);
-    for (const dir of ["articles", "ru/articles"]) {
-        const abs = path.resolve(root, dir);
-        let existing = [];
-        try {
-            existing = readdirSync(abs);
-        } catch {
-            continue;
+    const dirs = ["articles", "ru/articles"];
+    const routes = new Map();
+    for (const [slug, record] of Object.entries(posts)) {
+        const before = routes.size;
+        for (const dir of dirs) {
+            const content = `${dir}/content/${slug}`;
+            const locale = dir === "articles" ? "en" : "ru";
+            const file = path.resolve(root, `${content}.html`);
+            const hasProse = existsSync(file);
+            if (!hasProse && !record[locale]) continue;
+            if (!hasProse || !readFileSync(file, "utf8").trim()) {
+                throw new Error(`[posts] ${content}.html: missing or empty prose`);
+            }
+            for (const field of ["title", "description", "excerpt"]) {
+                const value = record[locale]?.[field];
+                if (typeof value !== "string" || !value.trim()) {
+                    throw new Error(`[posts] ${slug}.post.json: missing ${locale}.${field}`);
+                }
+            }
+            routes.set(`${dir}/${slug}.html`, shell(content));
         }
-        for (const f of existing) {
-            if (f.endsWith(".html") && f !== "index.html") rmSync(path.join(abs, f));
+        if (routes.size === before) throw new Error(`[posts] ${slug}: no prose found in either locale`);
+    }
+
+    const stale = [];
+    const missing = new Map(routes);
+    for (const dir of dirs) {
+        for (const entry of readdirSync(path.resolve(root, dir), { withFileTypes: true })) {
+            const rel = `${dir}/${entry.name}`;
+            const slug = postSlug(rel);
+            if (!slug || !SLUG_RE.test(slug)) continue;
+            const file = path.resolve(root, rel);
+            if (entry.isFile() && readFileSync(file, "utf8") === shell(`${dir}/content/${slug}`)) {
+                if (!missing.delete(rel)) stale.push(file);
+            } else if (slug in posts) {
+                throw new Error(`[posts] ${rel}: refusing to overwrite a hand-written file`);
+            }
         }
     }
-    for (const slug of Object.keys(posts)) {
-        const hasEn = existsSync(path.resolve(root, `articles/content/${slug}.html`));
-        const hasRu = existsSync(path.resolve(root, `ru/articles/content/${slug}.html`));
-        if (!hasEn && !hasRu) {
-            throw new Error(`[posts] ${slug}: no prose found (expected articles/content/${slug}.html and/or its ru/ twin)`);
-        }
-        if (hasEn) writeFileSync(path.resolve(root, `articles/${slug}.html`), shell(`articles/content/${slug}`));
-        if (hasRu) writeFileSync(path.resolve(root, `ru/articles/${slug}.html`), shell(`ru/articles/content/${slug}`));
-    }
-    return Object.keys(posts);
+
+    for (const [rel, body] of missing) writeFileSync(path.resolve(root, rel), body, { flag: "wx" });
+    for (const file of stale) rmSync(file);
+    return new Set(routes.keys());
 }

@@ -21,7 +21,7 @@
     <load src="components/waybar.html" />
 
     <!-- Main Grid Layout -->
-    <main class="grid-container">
+    <main id="main" tabindex="-1" class="grid-container">
 
         <!-- Profile Tile -->
         <article class="tile profile-tile h-card">
@@ -105,7 +105,7 @@
                     </svg>
                     <span class="conn-label">Yandex</span>
                 </button>
-                <button class="connection-item contact-btn" data-content="oleg@tsv.one" title="Email"
+                <button class="connection-item contact-btn" data-content="{{author_email}}" title="Email"
                     aria-label="{{t.ui.copy_email}}" data-brand="email">
                     <svg class="conn-icon">
                         <use href="#i-ml"></use>
@@ -154,11 +154,12 @@
         <!-- Terminal Toggle Tile. A real <button>: focusability, Enter/Space
              activation and the button role all come for free, and the visible
              label is the accessible name (so no aria-label to keep in sync). -->
-        <button type="button" class="tile terminal-toggle-tile" id="terminal-toggle-tile">
+        <button type="button" class="tile terminal-toggle-tile hidden" id="terminal-toggle-tile"
+            data-reload="{{t.home.terminal_reload}}">
             <svg class="icon" aria-hidden="true">
                 <use href="#i-term"></use>
             </svg>
-            <span>{{t.home.terminal_open}}</span>
+            <span aria-live="polite">{{t.home.terminal_open}}</span>
         </button>
 
         <!-- Terminal / Footer Tile. Parked offscreen with a transform while
@@ -183,7 +184,7 @@
     <load src="components/clipboard-dialog.html" />
 
     <script type="module" src="/js/main.js" defer></script>
-    <load src="components/schema.html" />
+    <script type="application/ld+json">{{profile_ld}}</script>
     <load src="components/speculation.html" />
 </body>
 
