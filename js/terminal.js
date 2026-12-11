@@ -4,6 +4,7 @@
 // separate CSS file and loads it before the module runs). Hover or focus can
 // warm this chunk up without starting the terminal.
 import "../css/terminal.css";
+import { pageWeight } from './terminal-du.js';
 import { selectEasterEgg, selectScenario, terminalPath } from './terminal-program.js';
 
 let SYS;
@@ -156,6 +157,11 @@ const createFileSystem = () => ({
         }
     }
 });
+
+const du = {
+    cmd: 'du / --encoded',
+    output: () => pageWeight(performance, location.origin)
+};
 
 /**
  * Scenario definitions - Coherent command sequences
@@ -339,6 +345,12 @@ const SCENARIOS = {
             { cmd: 'pip list | head -5', output: 'Package         Version\n--------------  --------\npip             24.0\nrequests        2.31.0\nrich            13.7.0' },
             { cmd: 'cat main.py' }
         ]
+    },
+
+    page_weight: {
+        name: 'Page Weight',
+        weight: 10,
+        commands: () => [du]
     }
 };
 
@@ -508,8 +520,7 @@ const EASTER_EGGS = {
             return [
                 { cmd: 'cd projects/hekzory.github.io', effect: () => ctx.cd(['~', 'projects', 'hekzory.github.io']), gitBranch: 'main' },
                 { cmd: 'git shortlog -sn --all | head -4', output: `   142  Oleg Tsvetkov\n    ${visits}  You (frequent visitor)\n     3  dependabot[bot]\n     1  GitHub Actions` },
-                { cmd: 'wc -l js/main.js', output: '173 js/main.js' },
-                { cmd: 'du -sh .', output: '4.2M    .' }
+                du
             ];
         }
     },
