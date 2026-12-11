@@ -888,7 +888,7 @@ mark {
     }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), print {
     .home-page .grid-container {
         padding-bottom: var(--gap);
     }
@@ -1406,6 +1406,25 @@ mark {
 
         &::after {
             display: none;
+        }
+    }
+
+    .home-page {
+        --gap: 12px;
+
+        /* The banner is hidden on paper, so the photo has nothing to overlap. */
+        & .profile-content {
+            margin-top: 0;
+            padding-block: var(--gap);
+        }
+
+        /* Keep the full profile on one sheet without shrinking the text. */
+        & .tile-content {
+            padding-block: 8px;
+        }
+
+        & .info-row {
+            padding-block: 4px;
         }
     }
 
