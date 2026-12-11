@@ -1,6 +1,6 @@
 {
     "person": { "name": "Oleg Tsvetkov", "given": "Oleg", "family": "Tsvetkov", "name_alt": "Олег Цветков" },
-    "nav": { "home": "HOME", "resume": "RESUME", "articles": "ARTICLES", "primary_aria": "Primary navigation", "breadcrumb_aria": "Breadcrumb" },
+    "nav": { "skip": "Skip to main content", "home": "HOME", "resume": "RESUME", "articles": "ARTICLES", "primary_aria": "Primary navigation", "breadcrumb_aria": "Breadcrumb" },
     "lang": {
         "switch_aria": "Switch language",
         "banner": "Читать по-русски →",
@@ -36,6 +36,7 @@
         "resume_link": "View resume",
         "connections": "Connections",
         "terminal_open": "Open Terminal System",
+        "terminal_reload": "Terminal unavailable. Reload page",
         "terminal_title": "Terminal",
         "terminal_close": "Close Terminal"
     },

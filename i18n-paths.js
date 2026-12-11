@@ -5,11 +5,8 @@
 
 export const SITE_ORIGIN = "https://tsv.one";
 export const LOCALES = ["en", "ru"];
-export const DEFAULT_LOCALE = "en";
 
-// The directories scanned for *.html build entries, across both language trees.
-// Single-sourced here so vite.config.js (build inputs) and vite-plugin-sitemap.js
-// (sitemap URLs) can never drift — adding a tree means editing one list.
+// Page roots for the shared list of build entries and sitemap URLs.
 export const PAGE_DIRS = ["", "articles", "ru", "ru/articles"];
 
 // `relPath` is a build entry's path relative to the project root, posix-style:
@@ -72,15 +69,14 @@ export function availableLocales(relPath, exists) {
     return { en: exists(f.en), ru: exists(f.ru) };
 }
 
-// Full sibling set for a build entry. xdefault points at the English version,
-// which doubles as the neutral fallback for unmatched languages.
+// Full sibling set for a build entry.
 export function siblings(relPath) {
     const clean = cleanUrl(relPath);
     const locale = localeOf(relPath);
     const logical = stripLocale(clean);
     const enPath = enHref(logical);
     const ruPath = ruHref(logical);
-    return { locale, clean, logical, enPath, ruPath, xdefault: enPath };
+    return { locale, clean, logical, enPath, ruPath };
 }
 
 export const abs = (p) => SITE_ORIGIN + p;

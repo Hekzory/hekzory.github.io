@@ -1,6 +1,5 @@
-// Minifies every emitted .html asset with html-minifier-next, the maintained
-// fork of html-minifier-terser (no release since 2023). Runs in generateBundle
-// (enforce: post), i.e. on the final HTML after every transformIndexHtml hook.
+// Minify final HTML in generateBundle (enforce: post), after every
+// transformIndexHtml hook. html-minifier 5 continues html-minifier-next.
 //
 // The options are spelled out instead of taken from a preset, so a dependency
 // bump can't quietly change what ships. Measured on this site's 11 pages
@@ -18,7 +17,7 @@
 // - removeEmptyElements / collapseInlineTagWhitespace: they change what renders
 //   (icon-only elements, spaces between inline elements).
 // minifyJSON keeps JSON <script> blocks (JSON-LD, speculation rules) compact
-// with "<" escaped; html-minifier-next 9 no longer minifies them by default.
+// with "<" escaped. The default leaves those blocks unchanged.
 //
 // Before minifying, each page's icon sprites lose the <symbol>s it never
 // <use>s. The sprite components are shared (icons_index.html ships all nine
@@ -27,7 +26,7 @@
 // /resume, -1.3 KB on /404. Only static markup is considered: neither main.js
 // nor terminal.js creates <use> elements, and scripts/check-dist.js fails the
 // build if a <use href="#id"> on any page no longer resolves.
-import { minify } from "html-minifier-next";
+import { minify } from "html-minifier";
 
 const OPTIONS = {
     collapseWhitespace: true,
@@ -49,7 +48,7 @@ const OPTIONS = {
                 name: "preset-default",
                 params: {
                     overrides: {
-                        // html-minifier-next's own inline-SVG overrides (a config
+                        // html-minifier's own inline-SVG overrides (a config
                         // with `plugins` replaces them): ids, <style> rules and
                         // hidden sprites are used from outside the <svg>.
                         cleanupIds: false,

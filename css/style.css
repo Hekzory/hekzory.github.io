@@ -43,7 +43,8 @@
         local("Liberation Mono"), local("LiberationMono"),
         local("Noto Sans Mono"), local("NotoSansMono-Regular"),
         local("Roboto Mono"), local("RobotoMono-Regular"),
-        local("Courier New"), local("CourierNewPSMT");
+        local("Courier New"), local("CourierNewPSMT"),
+        local("Adwaita Mono"), local("AdwaitaMono-Regular");
     size-adjust: 116.67%;
     ascent-override: 85.71%;
     descent-override: 17.14%;
@@ -233,6 +234,26 @@ li {
     ::view-transition-new(*) {
         animation: none !important;
     }
+}
+
+/* First Tab goes to the skip link without shifting the bar. */
+.skip-link {
+    position: absolute;
+    inset: 4px auto auto 4px;
+    z-index: 1;
+    max-width: calc(100% - 8px);
+    padding: 8px;
+    background: var(--bg-dark);
+    color: var(--primary);
+    overflow-wrap: anywhere;
+
+    &:not(:focus) {
+        clip-path: inset(50%);
+    }
+}
+
+main:focus-visible {
+    outline-offset: -2px;
 }
 
 /* --- Waybar --- */
@@ -439,14 +460,20 @@ li {
     }
 }
 
-/* First-visit "read in your language" suggestion banner (JS-inserted).
-   Overlay, not an in-flow bar: it's appended after load, so laying it out in
-   flow would push the whole page down and register as layout shift — and it
-   would do so for exactly the visitors we're trying to help. Pinned to the
-   bottom so it never covers the waybar it's inserted after. */
+/* When tabbing through the page, leave room for a two-line suggestion
+   below the focus ring. The footer itself always reserves its actual height. */
+html:has(.lang-banner) {
+    scroll-padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Keep the suggestion next to the language switcher in the Tab order.
+   As a sticky footer it reserves its full wrapped height at the end of
+   the page without pushing the content down when JS inserts it. */
 .lang-banner {
-    position: fixed;
-    inset: auto 0 0 0;
+    position: sticky;
+    bottom: 0;
+    order: 1;
+    flex-shrink: 0;
     z-index: 900;
     display: flex;
     align-items: center;
@@ -478,6 +505,7 @@ li {
         color: var(--primary);
         text-decoration: none;
         font-weight: bold;
+        overflow-wrap: anywhere;
 
         &:hover {
             text-decoration: underline;
@@ -486,6 +514,9 @@ li {
 }
 
 .lang-banner-dismiss {
+    flex-shrink: 0;
+    min-width: 24px;
+    min-height: 24px;
     background: none;
     border: none;
     color: var(--fg-dim);
@@ -530,7 +561,8 @@ li {
 }
 
 @media (max-width: 1024px) {
-    body {
+    /* A sticky language banner needs the viewport as its scroll container. */
+    body:not(:has(.lang-banner)) {
         overflow: auto;
     }
 }
@@ -861,18 +893,6 @@ mark {
 
     .home-page .work-tile {
         min-height: 0;
-    }
-
-    /* A sticky footer reserves its actual height, including wrapped text and
-       the safe area. Let the viewport be its scroll container. */
-    .home-page:has(.lang-banner) {
-        overflow: visible;
-    }
-
-    .home-page .lang-banner {
-        position: sticky;
-        order: 1;
-        flex-shrink: 0;
     }
 
     .home-contacts {

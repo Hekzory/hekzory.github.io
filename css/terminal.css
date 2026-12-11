@@ -98,6 +98,17 @@ body:has(.terminal-tile.terminal-open) .grid-container > .tile:not(.terminal-til
     animation: blink 1s step-end infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .icon-btn,
+    .home-page .grid-container > .tile {
+        transition: none;
+    }
+
+    .cursor {
+        animation: none;
+    }
+}
+
 @keyframes blink {
     50% {
         opacity: 0;

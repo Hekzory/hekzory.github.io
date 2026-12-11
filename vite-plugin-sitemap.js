@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
-import { readdirSync, readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
-import { siblings, abs, PAGE_DIRS, availableLocales } from "./i18n-paths.js";
+import { siblings, abs, availableLocales } from "./i18n-paths.js";
 import { pageLastMod } from "./page-lastmod.js";
 
 // <lastmod> marks when each page's CONTENT last changed, derived per page from
@@ -9,29 +9,7 @@ import { pageLastMod } from "./page-lastmod.js";
 // meta keys), git-file-granular. The heavy lifting lives in page-lastmod.js so
 // the sitemap, the {{modified}} token, and article:modified_time all agree.
 
-// Discover indexable page entries across both language trees, mirroring
-// htmlEntries() in vite.config.js (both scan PAGE_DIRS). The thin shells and
-// per-locale article files map 1:1 to clean URLs via cleanUrl(); 404s are
-// noindex, so they're excluded.
-function pageEntries() {
-    const out = [];
-    for (const d of PAGE_DIRS) {
-        try {
-            for (const f of readdirSync(d || ".")) {
-                if (!f.endsWith(".html")) continue;
-                const rel = d ? `${d}/${f}` : f;
-                const name = rel.slice(0, -5);
-                if (name === "404" || name.endsWith("/404")) continue;
-                out.push(rel);
-            }
-        } catch {
-            /* directory may not exist */
-        }
-    }
-    return out.sort();
-}
-
-export default function sitemapPlugin({ outDir = "dist", i18nDir = "i18n" } = {}) {
+export default function sitemapPlugin({ pages, outDir = "dist", i18nDir = "i18n" }) {
     let root = process.cwd();
     return {
         name: "vite-plugin-sitemap",
@@ -50,7 +28,9 @@ export default function sitemapPlugin({ outDir = "dist", i18nDir = "i18n" } = {}
 
             const exists = (rel) => existsSync(path.resolve(root, rel));
 
-            const body = pageEntries()
+            const body = pages
+                .filter((rel) => path.basename(rel) !== "404.html")
+                .sort()
                 .map((rel) => {
                     const sib = siblings(rel);
                     const loc = abs(sib.clean);

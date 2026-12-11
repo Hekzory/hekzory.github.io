@@ -353,3 +353,10 @@
         }
     }
 }
+
+/* A trailing screen gutter can spill onto an otherwise empty sheet. */
+@media print {
+    .article-container {
+        padding-bottom: 0;
+    }
+}

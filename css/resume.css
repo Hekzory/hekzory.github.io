@@ -383,7 +383,7 @@
 .language-name {
     font-weight: 600;
     color: var(--fg);
-    flex: 1;
+    flex: 1 1 max-content;
 }
 
 .language-level {

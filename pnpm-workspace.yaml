@@ -7,3 +7,9 @@
 # (false = do not run its build scripts.)
 allowBuilds:
   esbuild: false
+
+# SVGO uses css-what directly and via css-select. Remove these temporary
+# major overrides once SVGO updates both (svg/svgo#2349).
+overrides:
+  "svgo@4.1.0>css-what": "8.1.0"
+  "svgo@4.1.0>css-select": "7.0.0"

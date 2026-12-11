@@ -1,11 +1,25 @@
 // Terminal system — lazy-loaded on desktop + index only.
 // SYS is injected by initTerminal() from main.js.
 // The drawer's own styles ride along with this chunk (Vite emits them as a
-// separate CSS file and loads it before the module runs), so pages that never
-// open the terminal never download them.
+// separate CSS file and loads it before the module runs). Hover or focus can
+// warm this chunk up without starting the terminal.
 import "../css/terminal.css";
+import { pageWeight } from './terminal-du.js';
+import { selectEasterEgg, selectScenario, terminalPath } from './terminal-program.js';
 
 let SYS;
+let battery;
+
+async function readBattery() {
+    // An optional Easter egg should never block playback on a stalled API.
+    try {
+        if (!navigator.getBattery) return;
+        battery = await Promise.race([
+            navigator.getBattery(),
+            new Promise(resolve => setTimeout(resolve, 100)),
+        ]);
+    } catch { /* unavailable */ }
+}
 
 // Fresh-element HTML injection helper. Used instead of `.innerHTML = ...` so
 // intent is clearer — we're populating newly-created elements, not replacing
@@ -30,22 +44,6 @@ const store = {
     },
 };
 const visitCount = () => parseInt(store.get('terminal_visits') || '0', 10);
-
-/**
- * Weighted random selection — shared by scenario & easter egg pickers.
- * Accepts an array of objects with a `weight` property.
- * Returns null for empty arrays.
- */
-const weightedRandom = (items) => {
-    if (items.length === 0) return null;
-    const total = items.reduce((s, i) => s + i.weight, 0);
-    let r = Math.random() * total;
-    for (const item of items) {
-        r -= item.weight;
-        if (r <= 0) return item;
-    }
-    return items[0];
-};
 
 /**
  * Virtual File System - Realistic Linux-like directory structure
@@ -159,6 +157,11 @@ const createFileSystem = () => ({
         }
     }
 });
+
+const du = {
+    cmd: 'du / --encoded',
+    output: () => pageWeight(performance, location.origin)
+};
 
 /**
  * Scenario definitions - Coherent command sequences
@@ -316,8 +319,8 @@ const SCENARIOS = {
                 cmd: 'date', output: () => new Date().toLocaleString('en-US', {
                     weekday: 'short', month: 'short', day: 'numeric',
                     hour: '2-digit', minute: '2-digit', second: '2-digit',
-                    hour12: false
-                }) + ` MSK ${new Date().getFullYear()}`
+                    hour12: false, timeZone: 'Europe/Moscow', year: 'numeric'
+                }) + ' MSK'
             }
         ]
     },
@@ -342,6 +345,12 @@ const SCENARIOS = {
             { cmd: 'pip list | head -5', output: 'Package         Version\n--------------  --------\npip             24.0\nrequests        2.31.0\nrich            13.7.0' },
             { cmd: 'cat main.py' }
         ]
+    },
+
+    page_weight: {
+        name: 'Page Weight',
+        weight: 10,
+        commands: () => [du]
     }
 };
 
@@ -511,8 +520,7 @@ const EASTER_EGGS = {
             return [
                 { cmd: 'cd projects/hekzory.github.io', effect: () => ctx.cd(['~', 'projects', 'hekzory.github.io']), gitBranch: 'main' },
                 { cmd: 'git shortlog -sn --all | head -4', output: `   142  Oleg Tsvetkov\n    ${visits}  You (frequent visitor)\n     3  dependabot[bot]\n     1  GitHub Actions` },
-                { cmd: 'wc -l js/main.js', output: '173 js/main.js' },
-                { cmd: 'du -sh .', output: '4.2M    .' }
+                du
             ];
         }
     },
@@ -590,14 +598,11 @@ const EASTER_EGGS = {
 
     // Battery saver — device battery ≤ 20%
     battery_saver: {
-        condition: () => {
-            // Checked async in trackBattery(); result cached
-            return Terminal._batteryLow === true;
-        },
+        condition: () => battery?.level <= 0.2 && !battery.charging,
         weight: 25,
         commands: (ctx) => {
-            const lvl = Terminal._batteryLevel ?? 15;
-            const charging = Terminal._batteryCharging ? 'charging' : 'discharging';
+            const lvl = battery.level;
+            const charging = battery.charging ? 'charging' : 'discharging';
             return [
                 {
                     cmd: 'upower -i /org/freedesktop/UPower/devices/battery_BAT0', output: `  native-path:          BAT0\n  model:                LGC-LGC4.5\n  energy-full:          48.8 Wh\n  energy-rate:          12.4 W\n  percentage:           ${Math.round(lvl * 100)}%\n  state:                ${charging}\n  time to empty:        ${Math.round(lvl * 100 * 2.4)} minutes`
@@ -634,41 +639,17 @@ const EASTER_EGGS = {
  * Terminal Class - Animation-only, no interactivity
  */
 class Terminal {
-    /** @type {boolean|undefined} */
-    static _batteryLow;
-    /** @type {number|undefined} */
-    static _batteryLevel;
-    /** @type {boolean|undefined} */
-    static _batteryCharging;
-    static {
-        // One-shot async battery probe — result cached on class
-        if (navigator.getBattery) {
-            navigator.getBattery().then(b => {
-                Terminal._batteryLevel = b.level;
-                Terminal._batteryCharging = b.charging;
-                Terminal._batteryLow = b.level <= 0.2 && !b.charging;
-            }).catch(() => { Terminal._batteryLow = false; });
-        } else {
-            Terminal._batteryLow = false;
-        }
-    }
-
     constructor(element) {
         this.element = element;
         this.fs = createFileSystem();
+        this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
         this.currentPath = ['~'];
         this.currentGitBranch = null;
-        this.state = 'idle';
-        this.isTyping = false;
         this.maxLines = 50;
         this.abortController = null;
 
-        this.trackVisit();
-    }
-
-    trackVisit() {
         store.set('terminal_visits', String(visitCount() + 1));
-        store.set('terminal_last_visit', new Date().toISOString());
+        this.batteryReady = readBattery();
     }
 
     /**
@@ -677,12 +658,13 @@ class Terminal {
     async start() {
         if (!this.element) return;
 
-        this.state = 'playing';
         this.abortController = new AbortController();
         const { signal } = this.abortController;
 
         try {
-            const easterEgg = this.selectEasterEgg();
+            await this.batteryReady;
+            if (signal.aborted) return;
+            const easterEgg = selectEasterEgg(EASTER_EGGS);
             if (easterEgg) {
                 await this.playScenario(easterEgg, signal);
             } else {
@@ -692,9 +674,9 @@ class Terminal {
                 for (let i = 0; i < scenarioCount; i++) {
                     if (signal.aborted) return;
 
-                    const scenario = this.selectScenario(usedScenarios);
+                    const scenario = selectScenario(SCENARIOS, usedScenarios);
                     if (scenario) {
-                        usedScenarios.add(scenario.name);
+                        usedScenarios.add(scenario.id);
                         await this.playScenario(scenario, signal);
 
                         if (!signal.aborted && i < scenarioCount - 1) {
@@ -713,25 +695,12 @@ class Terminal {
             this.currentPath = ['~'];
             this.currentGitBranch = null;
             this.printPrompt();
-            this.state = 'idle';
         }
     }
 
-    selectEasterEgg() {
-        const eligible = Object.entries(EASTER_EGGS)
-            .filter(([_, egg]) => egg.condition())
-            .map(([name, egg]) => ({ name, ...egg }));
-        return weightedRandom(eligible);
-    }
-
-    selectScenario(exclude = new Set()) {
-        const available = Object.entries(SCENARIOS)
-            .filter(([name]) => !exclude.has(name))
-            .map(([name, scenario]) => ({ name, ...scenario }));
-        return weightedRandom(available);
-    }
-
     async playScenario(scenario, signal) {
+        this.currentPath = ['~'];
+        this.currentGitBranch = null;
         const ctx = this.createContext();
         const commands = scenario.commands(ctx);
 
@@ -782,14 +751,10 @@ class Terminal {
 
         switch (cmd) {
             case 'ls':
-            case 'ls -la':
                 return this.formatLs(this.resolvePath(this.currentPath).children);
             case 'cat':
                 if (args[0]) {
-                    const target = args[0].replace('~/', '');
-                    const targetPath = target.startsWith('~')
-                        ? target.split('/')
-                        : [...this.currentPath, ...target.split('/')];
+                    const targetPath = terminalPath(this.currentPath, args[0]);
                     const node = this.resolvePathSafe(targetPath);
                     if (node && node.type === 'file') {
                         return node.content;
@@ -892,8 +857,6 @@ class Terminal {
      * Type a command with animation
      */
     async typeCommand(text, signal) {
-        this.isTyping = true;
-
         const line = document.createElement('div');
         line.className = 'line posh-prompt-block';
         injectHTML(line, this.generatePromptHTML(true, true));
@@ -906,11 +869,8 @@ class Terminal {
         let currentText = '';
 
         // Use textContent during typing — avoids HTML parse/serialize per keystroke
-        for (let i = 0; i < text.length; i++) {
-            if (signal && signal.aborted) {
-                this.isTyping = false;
-                return;
-            }
+        for (let i = 0; i < text.length && !this.reducedMotion.matches; i++) {
+            if (signal && signal.aborted) return;
 
             let delay = 35 + Math.random() * 45;
             if (text[i - 1] === ' ') delay += 40;
@@ -931,13 +891,11 @@ class Terminal {
         }
 
         // Apply syntax highlighting once at the end
-        injectHTML(cmdSpan, this.highlightCommand(currentText));
+        injectHTML(cmdSpan, this.highlightCommand(text));
         await this.wait(150);
 
         const cursor = line.querySelector('.cursor');
         if (cursor) cursor.remove();
-
-        this.isTyping = false;
     }
 
     randomChar() {
@@ -1094,10 +1052,12 @@ class Terminal {
     }
 
     scrollToBottom() {
-        this.element.scrollTop = this.element.scrollHeight;
+        // A static transcript starts at the first line and can be read at any pace.
+        if (!this.reducedMotion.matches) this.element.scrollTop = this.element.scrollHeight;
     }
 
     wait(ms) {
+        if (this.reducedMotion.matches) return;
         return new Promise((resolve, reject) => {
             const ac = this.abortController;
             const onDone = () => {
@@ -1120,7 +1080,6 @@ class Terminal {
         if (this.abortController) {
             this.abortController.abort();
         }
-        this.state = 'idle';
     }
 
     reset() {
@@ -1133,8 +1092,8 @@ class Terminal {
 
 /**
  * Bootstraps the terminal on the index page.
- * Safe to call once — attaches close/keyboard/swipe listeners and creates a
- * Terminal instance bound to #terminal-output. The toggle-tile activation
+ * Safe to call once — attaches close/keyboard/swipe listeners. The first
+ * actual open creates the Terminal instance. The toggle-tile activation
  * listeners live in main.js (they trigger the lazy import of this module);
  * the returned openTerminal callback is what they invoke.
  */
@@ -1147,13 +1106,14 @@ export function initTerminal(systemConfig) {
     const terminalTile = document.querySelector('.terminal-tile');
     if (!output || !terminalTile || !terminalToggleTile || !terminalCloseBtn) return () => { };
 
-    const term = new Terminal(output);
+    let term;
     const narrowScreen = matchMedia('(max-width: 768px)');
 
     const openTerminal = () => {
         // The lazy import can finish after the opener has disappeared on resize.
         if (narrowScreen.matches || !terminalTile.inert) return;
 
+        term ??= new Terminal(output);
         terminalTile.inert = false;
         terminalTile.classList.add('terminal-open');
         terminalToggleTile.classList.add('hidden');
@@ -1176,6 +1136,11 @@ export function initTerminal(systemConfig) {
     };
 
     terminalCloseBtn.addEventListener('click', closeTerminal);
+    // Keep the drawer non-modal. Once focus reaches a background control,
+    // uncover it without redirecting focus back to the opener.
+    document.addEventListener('focusin', (e) => {
+        if (!terminalTile.contains(e.target)) closeTerminal();
+    });
     narrowScreen.addEventListener('change', (e) => {
         if (e.matches) closeTerminal();
     });

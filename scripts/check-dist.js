@@ -1,4 +1,4 @@
-// Post-build sanity check for dist/ — zero dependencies, runs in CI before the
+// Post-build sanity check for dist/, runs in CI before the
 // Pages deploy and locally via `pnpm run check`.
 //
 // What it verifies, per built page:
@@ -6,7 +6,7 @@
 //   - the View Transition rule matches its CSP hash and the render target exists;
 //   - every <script type="application/ld+json"> and type="speculationrules"
 //     block is valid JSON (a broken one silently disables structured data);
-//   - every same-site href/src (root-relative or https://tsv.one/...) resolves
+//   - every same-site href/src, including relative URLs and fragments, resolves
 //     to a file in dist/, using GitHub Pages' clean-URL rules — so a typo'd
 //     link, a missing hreflang twin or a renamed asset fails the build;
 //   - every <use href="#id"> points at an id on the same page (the icon
@@ -16,12 +16,13 @@
 // every page is in the subset web font (see assets-src/README.md): a missing
 // one wouldn't break the page, it would quietly render in the fallback face.
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import path from "node:path";
+import { checkPageLinks, linkChecker, pageIds } from "./check-links.js";
+import { checkXml } from "./check-xml.js";
 
 const DIST = path.resolve(process.argv[2] || "dist");
-const ORIGIN = "https://tsv.one";
 const problems = [];
 
 function walk(dir, out = []) {
@@ -31,26 +32,6 @@ function walk(dir, out = []) {
         else out.push(p);
     }
     return out;
-}
-
-// A site URL -> the dist file GitHub Pages would serve for it. Directory URLs
-// serve their index.html; extensionless URLs serve <name>.html; anything with
-// an extension is a plain file.
-function resolveUrl(url) {
-    let p = url.startsWith(ORIGIN) ? url.slice(ORIGIN.length) : url;
-    p = p.split("#")[0].split("?")[0];
-    if (!p.startsWith("/")) return null; // not same-site
-    if (p.endsWith("/")) p += "index.html";
-    else if (!path.posix.basename(p).includes(".")) p += ".html";
-    return path.join(DIST, decodeURIComponent(p));
-}
-
-function checkUrl(url, where) {
-    if (/^(mailto:|tel:|data:|#)/.test(url)) return;
-    if (/^https?:\/\//.test(url) && !url.startsWith(ORIGIN)) return; // external
-    const file = resolveUrl(url);
-    if (file === null) return;
-    if (!existsSync(file)) problems.push(`${where}: link "${url}" -> missing ${path.relative(DIST, file)}`);
 }
 
 // Codepoints a WOFF2 font maps to a real glyph, read straight from its cmap.
@@ -173,13 +154,15 @@ else {
 // they're listed once at the end rather than failing the check.
 const fallbackSymbols = new Set();
 
-for (const file of files.filter((f) => f.endsWith(".html"))) {
-    const rel = path.relative(DIST, file);
-    const html = readFileSync(file, "utf-8");
-
+const built = new Set(files.map((file) => path.relative(DIST, file).split(path.sep).join("/")));
+const pages = [...built].filter((rel) => rel.endsWith(".html"));
+const documents = new Map(pages.map((rel) => [rel, readFileSync(path.join(DIST, rel), "utf8")]));
+const ids = new Map(pages.map((rel) => [rel, pageIds(documents.get(rel), rel, problems)]));
+const checkUrl = linkChecker(built, ids, problems);
+for (const [rel, html] of documents) {
+    checkPageLinks(html, rel, documents, checkUrl, problems);
     if (!/<html[^>]*\slang="[a-z]{2}"/.test(html)) problems.push(`${rel}: missing <html lang>`);
     if (!/<title>[^<]+<\/title>/.test(html)) problems.push(`${rel}: missing <title>`);
-    if (!/<link rel="canonical" href="https:\/\/tsv\.one\//.test(html)) problems.push(`${rel}: missing canonical`);
 
     const transitionStyle = html.match(/<style>(@view-transition[^<]+)<\/style>/)?.[1];
     if (!transitionStyle) {
@@ -211,30 +194,28 @@ for (const file of files.filter((f) => f.endsWith(".html"))) {
         }
     }
 
-    // Every sprite reference resolves on its own page: the build prunes the
-    // <symbol>s a page doesn't <use> (vite-plugin-html-minify.js), so a
-    // reference it missed would render as an empty icon.
-    const ids = new Set(Array.from(html.matchAll(/\sid="([^"]+)"/g), (m) => m[1]));
     const renderTarget = html.match(/<link rel="expect" blocking="render" href="#([^"]+)">/)?.[1];
-    if (!ids.has(renderTarget)) problems.push(`${rel}: missing render-blocking link or its target`);
-
-    for (const m of html.matchAll(/<use\b[^>]*\shref="#([^"]+)"/g)) {
-        if (!ids.has(m[1])) problems.push(`${rel}: <use href="#${m[1]}"> has no matching id on the page`);
-    }
-
-    for (const m of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) checkUrl(m[1], rel);
-    // srcset candidates ("/a.webp 200w, /b.webp 300w")
-    for (const m of html.matchAll(/\ssrcset="([^"]+)"/g)) {
-        for (const c of m[1].split(",")) checkUrl(c.trim().split(/\s+/)[0], rel);
-    }
+    if (!ids.get(rel).has(renderTarget)) problems.push(`${rel}: missing render-blocking link or its target`);
 }
 
-for (const file of files.filter((f) => f.endsWith(".xml"))) {
-    const rel = path.relative(DIST, file);
-    const xml = readFileSync(file, "utf-8");
-    for (const m of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) checkUrl(m[1], rel);
-    for (const m of xml.matchAll(/<id>([^<]+)<\/id>/g)) checkUrl(m[1], rel);
-    for (const m of xml.matchAll(/<(?:xhtml:)?link[^>]*\shref="([^"]+)"/g)) checkUrl(m[1].replace(/&amp;/g, "&"), rel);
+const manifest = "site.webmanifest";
+try {
+    const { icons } = JSON.parse(readFileSync(path.join(DIST, manifest), "utf8"));
+    if (!Array.isArray(icons) || !icons.length) throw new Error("expected an icons array");
+    for (const icon of icons) {
+        if (!icon.src) throw new Error("missing icon source");
+        checkUrl(icon.src, manifest, true);
+    }
+} catch (e) {
+    problems.push(`${manifest}: ${e.message}`);
+}
+
+for (const rel of ["sitemap.xml", "feed.xml", "ru/feed.xml"]) {
+    try {
+        checkXml(rel, readFileSync(path.join(DIST, rel), "utf8"), pages, checkUrl);
+    } catch (e) {
+        problems.push(`${rel}: ${e.message}`);
+    }
 }
 
 if (problems.length) {

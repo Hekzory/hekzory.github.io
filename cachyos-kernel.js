@@ -4,7 +4,7 @@ const packageUrl = "https://dashboard.cachyos.org/api/v1/package/cachyos-v3/x86_
 
 // The package epoch is pacman metadata. uname -r includes the kernel patch
 // level, the package release and the flavour (e.g. 7.3.6-3-cachyos).
-export async function latestKernelRelease() {
+export async function latestKernelRelease({ wait = delay } = {}) {
     let response;
     for (let attempt = 1; attempt <= 2; attempt++) {
         try {
@@ -14,7 +14,7 @@ export async function latestKernelRelease() {
             break;
         } catch (error) {
             if (attempt === 2) throw new Error(`Cannot read ${packageUrl}: ${error.message}`, { cause: error });
-            await delay(500);
+            await wait(500);
         }
     }
 

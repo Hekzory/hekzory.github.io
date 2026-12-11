@@ -22,7 +22,7 @@
     <load src="components/waybar.html" />
 
     <!-- Main Resume Content -->
-    <main class="resume-container">
+    <main id="main" tabindex="-1" class="resume-container">
         <!-- Major Left Column (Cols 2-9) -->
         <div class="resume-major-left">
             <!-- Profile Header (2) -->
@@ -50,7 +50,7 @@
                                 <svg class="conn-icon"><use href="#i-tg"></use></svg>
                                 <span class="conn-label">Telegram</span>
                             </a>
-                            <button class="connection-item contact-btn" data-content="oleg@tsv.one" title="Email" aria-label="{{t.ui.copy_email}}" data-brand="email" data-print="oleg@tsv.one">
+                            <button class="connection-item contact-btn" data-content="{{author_email}}" title="Email" aria-label="{{t.ui.copy_email}}" data-brand="email" data-print="{{author_email}}">
                                 <svg class="conn-icon"><use href="#i-ml"></use></svg>
                                 <span class="conn-label">Email</span>
                             </button>
@@ -296,7 +296,7 @@
     <load src="components/clipboard-dialog.html" />
 
     <script type="module" src="/js/main.js" defer></script>
-    <load src="components/schema_resume.html" />
+    <script type="application/ld+json">{{profile_ld}}</script>
     <load src="components/speculation.html" />
 </body>
 
