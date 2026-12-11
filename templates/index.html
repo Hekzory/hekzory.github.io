@@ -105,7 +105,7 @@
                     </svg>
                     <span class="conn-label">Yandex</span>
                 </button>
-                <button class="connection-item contact-btn" data-content="oleg@tsv.one" title="Email"
+                <button class="connection-item contact-btn" data-content="{{author_email}}" title="Email"
                     aria-label="{{t.ui.copy_email}}" data-brand="email">
                     <svg class="conn-icon">
                         <use href="#i-ml"></use>
@@ -183,7 +183,7 @@
     <load src="components/clipboard-dialog.html" />
 
     <script type="module" src="/js/main.js" defer></script>
-    <load src="components/schema.html" />
+    <script type="application/ld+json">{{profile_ld}}</script>
     <load src="components/speculation.html" />
 </body>
 

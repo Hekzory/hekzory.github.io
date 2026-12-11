@@ -3,7 +3,8 @@ import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { localeOf, siblings, abs, availableLocales, SITE_ORIGIN } from "./i18n-paths.js";
 import { pageLastMod } from "./page-lastmod.js";
-import { loadPosts, postSlug, postHtmlTokens, buildPostJsonLd, buildPostFigure, indexCards, indexItems } from "./post-data.js";
+import { esc, loadPosts, postSlug, postHtmlTokens, buildPostJsonLd, buildPostFigure, indexCards, indexItems } from "./post-data.js";
+import { profileJsonLd, indexJsonLd } from "./json-ld.js";
 import { buildBreadcrumb } from "./breadcrumb.js";
 import { latestKernelRelease } from "./cachyos-kernel.js";
 
@@ -100,6 +101,21 @@ export default function i18nFanoutPlugin({ dir = "i18n" } = {}) {
             // Waybar breadcrumb — a route-derived <ol> of crumbs, the same on
             // every page (built once here, rendered in breadcrumb.js).
             data.breadcrumb = buildBreadcrumb(rel, base);
+            if (html.includes("{{author_email}}")) {
+                if (!metaData.authorEmail?.trim()) throw new Error(`[i18n] ${rel}: missing meta.authorEmail`);
+                data.author_email = esc(metaData.authorEmail);
+            }
+            const page = {
+                locale, base, origin: SITE_ORIGIN, canonical: computed.canonical,
+                t(key) {
+                    const value = lookup(dict, key);
+                    if (value == null) throw new Error(`[i18n] ${rel}: missing key "${key}"`);
+                    return value;
+                },
+            };
+            if (html.includes("{{profile_ld}}")) {
+                data.profile_ld = profileJsonLd(page, sib.logical === "/resume", metaData.authorEmail);
+            }
             if (post) {
                 // <h1>/<time> get HTML-escaped strings; the whole BlogPosting +
                 // Breadcrumb JSON-LD is assembled and escaped in post-data, so no
@@ -116,9 +132,9 @@ export default function i18nFanoutPlugin({ dir = "i18n" } = {}) {
                     canonical: computed.canonical,
                     origin: SITE_ORIGIN,
                     base,
-                    blogName: lookup(dict, "art.title") ?? "",
-                    crumbHome: lookup(dict, "art.crumb_home") ?? "",
-                    personName: lookup(dict, "person.name") ?? "",
+                    blogName: page.t("art.title"),
+                    crumbHome: page.t("art.crumb_home"),
+                    personName: page.t("person.name"),
                     modified,
                 });
                 // Optional in-body figure from the record (empty when no image);
@@ -129,7 +145,7 @@ export default function i18nFanoutPlugin({ dir = "i18n" } = {}) {
             // from the manifest (newest-first), so adding a post needs no edit here.
             if (html.includes("{{article_list}}")) {
                 data.article_list = indexCards(posts, locale, base);
-                data.article_items = indexItems(posts, locale, SITE_ORIGIN, base);
+                data.index_ld = indexJsonLd(page, indexItems(posts, locale, SITE_ORIGIN, base));
             }
 
             // Dictionary tokens first (keys contain dots).

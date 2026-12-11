@@ -30,42 +30,7 @@
         <ul class="articles-list">{{article_list}}</ul>
     </main>
 
-    <script type="application/ld+json">
-        {
-            "@context": "https://schema.org",
-            "@graph": [
-                {
-                    "@type": "Blog",
-                    "@id": "{{canonical}}#blog",
-                    "url": "{{canonical}}",
-                    "name": "{{t.art.title}} - {{t.person.name}}",
-                    "description": "{{t.art.intro}}",
-                    "inLanguage": "{{locale}}",
-                    "isPartOf": { "@id": "{{origin}}/#website" },
-                    "author": {
-                        "@type": "Person",
-                        "@id": "{{origin}}/#person",
-                        "name": "{{t.person.name}}",
-                        "url": "{{origin}}/"
-                    },
-                    "mainEntity": { "@id": "{{canonical}}#postlist" }
-                },
-                {
-                    "@type": "ItemList",
-                    "@id": "{{canonical}}#postlist",
-                    "itemListElement": [{{article_items}}]
-                },
-                {
-                    "@type": "BreadcrumbList",
-                    "@id": "{{canonical}}#breadcrumb",
-                    "itemListElement": [
-                        { "@type": "ListItem", "position": 1, "name": "{{t.art.crumb_home}}", "item": "{{origin}}{{base}}/" },
-                        { "@type": "ListItem", "position": 2, "name": "{{t.art.title}}" }
-                    ]
-                }
-            ]
-        }
-    </script>
+    <script type="application/ld+json">{{index_ld}}</script>
 
     <script type="module" src="/js/main.js" defer></script>
     <load src="components/speculation.html" />

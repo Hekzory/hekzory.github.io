@@ -8,6 +8,7 @@
 
 import { readdirSync, readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import path from "node:path";
+import { jsonLd } from "./json-ld.js";
 import { pick } from "./meta-resolve.js";
 
 // Slugs become filesystem paths, URL segments, an HTML attribute, and JSON-LD
@@ -15,25 +16,12 @@ import { pick } from "./meta-resolve.js";
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 
 // HTML text / double-quoted-attribute escape for record strings.
-const esc = (s) =>
+export const esc = (s) =>
     String(s)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
-
-// Make an already-stringified JSON blob safe to sit inside a <script> element:
-// escape "<" (0x3c, so "</script>" can't close it early) and the two JS line
-// separators (0x2028/0x2029). All stay valid JSON — the \uXXXX escapes parse
-// back. Codepoints are compared numerically so no literal control char appears
-// in this source.
-const scriptSafe = (json) =>
-    json.replace(/[\s\S]/g, (c) => {
-        const n = c.charCodeAt(0);
-        return n === 0x3c || n === 0x2028 || n === 0x2029
-            ? "\\u" + n.toString(16).padStart(4, "0")
-            : c;
-    });
 
 // All posts as { slug: record }, read fresh from articles/*.post.json. The
 // records are tiny and few, so we don't cache (keeps `vite dev` honest when a
@@ -166,22 +154,14 @@ export function indexCards(posts, locale, base) {
         .join("");
 }
 
-// The JSON-LD ItemList entries for the articles index (newest-first). Each item
-// is JSON-encoded then script-safed, so a title can never break the JSON or the
-// surrounding <script> element. (slug is validated, so the url is safe.)
+// Keep the ItemList in the same order as the visible cards.
 export function indexItems(posts, locale, origin, base) {
-    return sortedPosts(posts)
-        .map((rec, i) =>
-            scriptSafe(
-                JSON.stringify({
-                    "@type": "ListItem",
-                    position: i + 1,
-                    url: `${origin}${base}/articles/${rec.slug}`,
-                    name: postLocaleData(rec, locale).title,
-                })
-            )
-        )
-        .join(", ");
+    return sortedPosts(posts).map((rec, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        url: `${origin}${base}/articles/${rec.slug}`,
+        name: postLocaleData(rec, locale).title,
+    }));
 }
 
 // The complete inline JSON-LD (@graph: BlogPosting + BreadcrumbList) for a post,
@@ -238,7 +218,7 @@ export function buildPostJsonLd({ record, locale, canonical, origin, base, blogN
             ],
         },
     ];
-    return scriptSafe(JSON.stringify({ "@context": "https://schema.org", "@graph": graph }));
+    return jsonLd(graph);
 }
 
 // One-line route shell for an article post. Vite's MPA needs an HTML entry per
