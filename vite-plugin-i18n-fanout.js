@@ -1,9 +1,7 @@
-import fs from "node:fs/promises";
-import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { localeOf, siblings, abs, availableLocales, SITE_ORIGIN } from "./i18n-paths.js";
 import { pageLastMod } from "./page-lastmod.js";
-import { esc, loadPosts, postSlug, postHtmlTokens, buildPostJsonLd, buildPostFigure, indexCards, indexItems } from "./post-data.js";
+import { esc, postSlug, postHtmlTokens, buildPostJsonLd, buildPostFigure, indexCards, indexItems } from "./post-data.js";
 import { profileJsonLd, indexJsonLd } from "./json-ld.js";
 import { buildBreadcrumb } from "./breadcrumb.js";
 import { latestKernelRelease } from "./cachyos-kernel.js";
@@ -19,31 +17,15 @@ import { latestKernelRelease } from "./cachyos-kernel.js";
 //       tags do (description can't drift; dateModified can't go stale).
 // The {{t.*}} form (note the dot) never collides with vite-plugin-html-inject's
 // own {=$attr} component-parameter syntax.
-export default function i18nFanoutPlugin({ dir = "i18n" } = {}) {
-    let root = process.cwd();
+export default function i18nFanoutPlugin(site) {
+    const { root } = site;
     let kernelRelease;
-
-    async function loadDict(locale) {
-        const raw = await fs.readFile(path.resolve(root, dir, `${locale}.json`), "utf-8");
-        return JSON.parse(raw);
-    }
-
-    function loadMeta() {
-        try {
-            return JSON.parse(readFileSync(path.resolve(root, "meta.json"), "utf-8"));
-        } catch {
-            return {};
-        }
-    }
 
     const lookup = (obj, dotted) =>
         dotted.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
 
     return {
         name: "vite-plugin-i18n-fanout",
-        configResolved(config) {
-            root = config.root;
-        },
         async buildStart() {
             try {
                 kernelRelease = await latestKernelRelease({ warn: (message) => this.warn(message) });
@@ -54,19 +36,19 @@ export default function i18nFanoutPlugin({ dir = "i18n" } = {}) {
                 kernelRelease = "linux-cachyos";
             }
         },
-        async transformIndexHtml(html, ctx) {
+        transformIndexHtml(html, ctx) {
             const rel = path.relative(root, ctx.filename).replace(/\\/g, "/");
             const locale = localeOf(rel);
-            const dict = await loadDict(locale);
+            const { meta: metaData, posts, dictionaries } = site;
+            const dict = dictionaries[locale];
             const sib = siblings(rel);
-            const metaData = loadMeta();
-            const posts = loadPosts(root);
-            const post = postSlug(rel) ? posts[postSlug(rel)] : null;
+            const slug = postSlug(rel);
+            const post = slug ? posts[slug] : null;
 
             // Only the locales that actually ship a page get a same-locale link;
             // a missing twin (single-language post, or the dropped ru 404) falls
             // back to that locale's home instead of pointing at a URL that 404s.
-            const have = availableLocales(rel, (f) => existsSync(path.resolve(root, f)));
+            const have = availableLocales(rel, site.pages);
             const enHref = have.en ? sib.enPath : "/";
             const ruHref = have.ru ? sib.ruPath : "/ru/";
 
@@ -124,8 +106,7 @@ export default function i18nFanoutPlugin({ dir = "i18n" } = {}) {
                 data.title = ht.title;
                 data.date = ht.date;
                 data.published = ht.published;
-                const buildTime = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-                const modified = pageLastMod(root, rel, { meta: metaData, i18nDir: dir, buildTime });
+                const modified = pageLastMod(root, rel, site);
                 data.article_ld = buildPostJsonLd({
                     record: post,
                     locale,
