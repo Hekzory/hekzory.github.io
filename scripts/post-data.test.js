@@ -5,6 +5,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { generateShells } from "../post-data.js";
 
+const fields = { title: "Test", description: "Test description", excerpt: "Test excerpt" };
+const post = { datePublished: "2024-02-29T18:00:00+03:00", en: fields, ru: fields };
+
 function fixture(t) {
     const root = mkdtempSync(join(tmpdir(), "posts-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -13,7 +16,7 @@ function fixture(t) {
         writeFileSync(join(root, dir, "index.html"), "index");
         writeFileSync(join(root, dir, "content/test.html"), "prose");
     }
-    writeFileSync(join(root, "articles/test.post.json"), "{}");
+    writeFileSync(join(root, "articles/test.post.json"), JSON.stringify(post));
     return root;
 }
 
@@ -47,4 +50,21 @@ test("a conflicting draft or invalid record leaves every file alone", (t) => {
     assert.ok(existsSync(join(root, "ru/articles/test.html")));
     writeFileSync(join(root, "articles/index.post.json"), '{"slug":"test"}');
     assert.throws(() => generateShells(root), /slug must match/);
+});
+
+test("publication data and localized prose are checked before writing shells", (t) => {
+    const root = fixture(t);
+    const save = (data) => writeFileSync(join(root, "articles/test.post.json"), JSON.stringify(data));
+    for (const datePublished of [undefined, "2024-01-01T00:00:00", "2024-02-30T00:00:00Z"]) {
+        save({ ...post, datePublished });
+        assert.throws(() => generateShells(root), /test.post.json: datePublished/);
+    }
+    for (const field of ["title", "description", "excerpt"]) {
+        save({ ...post, ru: { ...fields, [field]: " " } });
+        assert.throws(() => generateShells(root), { message: `[posts] test.post.json: missing ru.${field}` });
+    }
+    save(post);
+    writeFileSync(join(root, "ru/articles/content/test.html"), " ");
+    assert.throws(() => generateShells(root), /ru\/articles\/content\/test.html: missing or empty prose/);
+    assert.ok(!existsSync(join(root, "articles/test.html")));
 });

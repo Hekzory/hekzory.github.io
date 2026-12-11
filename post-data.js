@@ -23,6 +23,15 @@ export const esc = (s) =>
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
 
+// Atom timestamps must include an offset. Date.parse accepts dates such as
+// February 30 and rolls them into March, so round-trip the calendar day too.
+export function isTimestamp(value) {
+    return typeof value === "string" &&
+        /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
+        Number.isFinite(Date.parse(value)) &&
+        new Date(value.slice(0, 10)).toISOString().slice(0, 10) === value.slice(0, 10);
+}
+
 // All posts as { slug: record }, read fresh from articles/*.post.json. The
 // records are tiny and few, so we don't cache (keeps `vite dev` honest when a
 // record is edited). slug defaults to the filename if the record omits it, and
@@ -39,6 +48,7 @@ export function loadPosts(root) {
         } catch (e) {
             throw new Error(`[posts] ${f}: ${e.message}`);
         }
+        if (!rec || typeof rec !== "object" || Array.isArray(rec)) throw new Error(`[posts] ${f}: expected an object`);
         if (rec.slug === undefined) rec.slug = fallback;
         if (!SLUG_RE.test(rec.slug)) {
             throw new Error(`[posts] ${f}: invalid slug "${rec.slug}" (use lowercase letters, digits, and hyphens)`);
@@ -48,6 +58,9 @@ export function loadPosts(root) {
         }
         // One filename per route also makes duplicate slugs impossible.
         if (rec.slug !== fallback) throw new Error(`[posts] ${f}: slug must match filename "${fallback}"`);
+        if (!isTimestamp(rec.datePublished)) {
+            throw new Error(`[posts] ${f}: datePublished must be a timestamp with a timezone`);
+        }
         out[rec.slug] = rec;
     }
     return out;
@@ -236,13 +249,24 @@ export function generateShells(root) {
     const posts = loadPosts(root);
     const dirs = ["articles", "ru/articles"];
     const routes = new Map();
-    for (const slug of Object.keys(posts)) {
+    for (const [slug, record] of Object.entries(posts)) {
         const before = routes.size;
         for (const dir of dirs) {
             const content = `${dir}/content/${slug}`;
-            if (existsSync(path.resolve(root, `${content}.html`))) {
-                routes.set(`${dir}/${slug}.html`, shell(content));
+            const locale = dir === "articles" ? "en" : "ru";
+            const file = path.resolve(root, `${content}.html`);
+            const hasProse = existsSync(file);
+            if (!hasProse && !record[locale]) continue;
+            if (!hasProse || !readFileSync(file, "utf8").trim()) {
+                throw new Error(`[posts] ${content}.html: missing or empty prose`);
             }
+            for (const field of ["title", "description", "excerpt"]) {
+                const value = record[locale]?.[field];
+                if (typeof value !== "string" || !value.trim()) {
+                    throw new Error(`[posts] ${slug}.post.json: missing ${locale}.${field}`);
+                }
+            }
+            routes.set(`${dir}/${slug}.html`, shell(content));
         }
         if (routes.size === before) throw new Error(`[posts] ${slug}: no prose found in either locale`);
     }

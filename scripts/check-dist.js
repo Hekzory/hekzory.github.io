@@ -1,4 +1,4 @@
-// Post-build sanity check for dist/ — zero dependencies, runs in CI before the
+// Post-build sanity check for dist/, runs in CI before the
 // Pages deploy and locally via `pnpm run check`.
 //
 // What it verifies, per built page:
@@ -19,6 +19,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import path from "node:path";
+import { checkXml } from "./check-xml.js";
 
 const DIST = path.resolve(process.argv[2] || "dist");
 const ORIGIN = "https://tsv.one";
@@ -229,12 +230,13 @@ for (const file of files.filter((f) => f.endsWith(".html"))) {
     }
 }
 
-for (const file of files.filter((f) => f.endsWith(".xml"))) {
-    const rel = path.relative(DIST, file);
-    const xml = readFileSync(file, "utf-8");
-    for (const m of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) checkUrl(m[1], rel);
-    for (const m of xml.matchAll(/<id>([^<]+)<\/id>/g)) checkUrl(m[1], rel);
-    for (const m of xml.matchAll(/<(?:xhtml:)?link[^>]*\shref="([^"]+)"/g)) checkUrl(m[1].replace(/&amp;/g, "&"), rel);
+const pages = files.filter((f) => f.endsWith(".html")).map((f) => path.relative(DIST, f).split(path.sep).join("/"));
+for (const rel of ["sitemap.xml", "feed.xml", "ru/feed.xml"]) {
+    try {
+        checkXml(rel, readFileSync(path.join(DIST, rel), "utf8"), pages, checkUrl);
+    } catch (e) {
+        problems.push(`${rel}: ${e.message}`);
+    }
 }
 
 if (problems.length) {
