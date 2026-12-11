@@ -8,10 +8,10 @@
         "node": ">=24.21.0"
     },
     "scripts": {
-        "dev": "pnpm exec vite",
-        "build": "pnpm exec vite build",
+        "dev": "vite",
+        "build": "vite build",
         "check": "node scripts/check-dist.js && node --test scripts/*.test.js",
-        "preview": "pnpm exec vite preview"
+        "preview": "vite preview"
     },
     "devDependencies": {
         "html-minifier": "^5.5.3",
