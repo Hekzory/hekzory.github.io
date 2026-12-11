@@ -1,4 +1,3 @@
-import fs from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { SITE_ORIGIN, abs, LOCALES } from "./i18n-paths.js";
@@ -56,7 +55,7 @@ function renderProse(root, rel, record, locale, dict) {
     return html.trim();
 }
 
-export default function feedPlugin({ outDir = "dist", i18nDir = "i18n" } = {}) {
+export default function feedPlugin({ i18nDir = "i18n" } = {}) {
     let root = process.cwd();
     return {
         name: "vite-plugin-feed",
@@ -64,7 +63,7 @@ export default function feedPlugin({ outDir = "dist", i18nDir = "i18n" } = {}) {
         configResolved(config) {
             root = config.root;
         },
-        async closeBundle() {
+        generateBundle() {
             const buildTime = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
             let meta = {};
             try {
@@ -155,9 +154,7 @@ export default function feedPlugin({ outDir = "dist", i18nDir = "i18n" } = {}) {
                     entries.join("\n") +
                     `\n</feed>\n`;
 
-                const out = path.resolve(outDir, base ? "ru/feed.xml" : "feed.xml");
-                await fs.mkdir(path.dirname(out), { recursive: true });
-                await fs.writeFile(out, doc, "utf-8");
+                this.emitFile({ type: "asset", fileName: base ? "ru/feed.xml" : "feed.xml", source: doc });
             }
         },
     };

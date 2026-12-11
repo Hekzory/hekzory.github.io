@@ -1,4 +1,3 @@
-import fs from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { siblings, abs, availableLocales } from "./i18n-paths.js";
@@ -9,7 +8,7 @@ import { pageLastMod } from "./page-lastmod.js";
 // meta keys), git-file-granular. The heavy lifting lives in page-lastmod.js so
 // the sitemap, the {{modified}} token, and article:modified_time all agree.
 
-export default function sitemapPlugin({ pages, outDir = "dist", i18nDir = "i18n" }) {
+export default function sitemapPlugin({ pages, i18nDir = "i18n" }) {
     let root = process.cwd();
     return {
         name: "vite-plugin-sitemap",
@@ -17,7 +16,7 @@ export default function sitemapPlugin({ pages, outDir = "dist", i18nDir = "i18n"
         configResolved(config) {
             root = config.root;
         },
-        async closeBundle() {
+        generateBundle() {
             const buildTime = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
             let meta = {};
             try {
@@ -54,7 +53,7 @@ export default function sitemapPlugin({ pages, outDir = "dist", i18nDir = "i18n"
                 })
                 .join("\n");
             const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${body}\n</urlset>\n`;
-            await fs.writeFile(path.resolve(outDir, "sitemap.xml"), xml, "utf-8");
+            this.emitFile({ type: "asset", fileName: "sitemap.xml", source: xml });
         },
     };
 }
