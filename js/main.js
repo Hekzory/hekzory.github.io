@@ -127,7 +127,7 @@
 
     // --- Language preference: persist switcher choice + suggest a better match ---
     // Remember an explicit choice and, on a first visit whose browser language
-    // doesn't match this page, surface a dismissible one-line suggestion banner.
+    // doesn't match this page, surface a dismissible suggestion banner.
     (() => {
         const sw = document.getElementById('lang-switch');
         if (!sw) return;
@@ -183,10 +183,14 @@
             const text = sw.dataset.banner;
             if (!altHref || !text) return;
 
-            const banner = document.createElement('div');
+            const banner = document.createElement('aside');
             banner.className = 'lang-banner';
+            banner.setAttribute('aria-labelledby', 'lang-suggestion');
 
             const link = document.createElement('a');
+            link.id = 'lang-suggestion';
+            link.lang = otherLang;
+            link.hreflang = otherLang;
             link.href = altHref;
             link.textContent = text;
             link.addEventListener('click', () => store(otherLang));
