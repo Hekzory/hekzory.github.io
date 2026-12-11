@@ -220,10 +220,16 @@ li {
 }
 
 /* Focus states for keyboard accessibility — global, so every interactive element gets a consistent ring */
-:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
-    border-radius: 2px;
+@media not print {
+    :focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+        border-radius: 2px;
+    }
+
+    main:focus-visible {
+        outline-offset: -2px;
+    }
 }
 
 /* The document head opts into cross-document View Transitions. */
@@ -250,10 +256,6 @@ li {
     &:not(:focus) {
         clip-path: inset(50%);
     }
-}
-
-main:focus-visible {
-    outline-offset: -2px;
 }
 
 /* --- Waybar --- */
@@ -1374,6 +1376,11 @@ mark {
     .clipboard,
     .profile-banner {
         display: none !important;
+    }
+
+    /* Chromium still draws its own focus ring when author styles are absent. */
+    :focus-visible {
+        outline: none;
     }
 
     *,
