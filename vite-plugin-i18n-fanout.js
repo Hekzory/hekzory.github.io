@@ -46,8 +46,8 @@ export default function i18nFanoutPlugin({ dir = "i18n" } = {}) {
         },
         async buildStart() {
             try {
-                kernelRelease = await latestKernelRelease();
-                this.info(`linux-cachyos: ${kernelRelease}`);
+                kernelRelease = await latestKernelRelease({ warn: (message) => this.warn(message) });
+                if (kernelRelease !== "linux-cachyos") this.info(`linux-cachyos: ${kernelRelease}`);
             } catch (error) {
                 if (this.environment.mode === "build") throw error;
                 this.warn(error.message);
