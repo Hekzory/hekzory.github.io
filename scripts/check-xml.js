@@ -1,4 +1,5 @@
 import { SaxesParser } from "saxes";
+import { checkAlternates } from "./check-links.js";
 import { abs, cleanUrl, localeOf } from "../i18n-paths.js";
 import { isTimestamp, postSlug } from "../post-data.js";
 
@@ -48,15 +49,25 @@ export function checkXml(rel, xml, pages, checkUrl) {
     if (root.local !== name || root.uri !== (sitemap ? SITEMAP : ATOM)) {
         throw new Error(`expected <${name}> with the correct namespace`);
     }
-    const expected = new Set(pages
+    const available = new Set(pages);
+    const expected = new Map(pages
         .filter((page) => sitemap ? !/(^|\/)404\.html$/.test(page) : postSlug(page) && localeOf(page) === localeOf(rel))
-        .map((page) => abs(cleanUrl(page))));
+        .map((page) => [abs(cleanUrl(page)), page]));
 
-    function links(node, uri) {
+    function links(node, uri, page) {
+        const pairs = [];
         for (const link of children(node, "link", uri)) {
             const href = link.attributes.href?.value;
             if (!href) throw new Error("missing <link href>");
-            checkUrl(href, rel);
+            if (uri === XHTML && link.attributes.rel?.value === "alternate") {
+                pairs.push([link.attributes.hreflang?.value, href]);
+            } else {
+                checkUrl(href, rel, true);
+            }
+        }
+        if (uri === XHTML) {
+            const problems = checkAlternates(page, pairs, available);
+            if (problems.length) throw new Error(problems.join(", "));
         }
     }
 
@@ -67,10 +78,11 @@ export function checkXml(rel, xml, pages, checkUrl) {
     }
     for (const item of children(root, sitemap ? "url" : "entry")) {
         const url = required(item, sitemap ? "loc" : "id");
+        const page = expected.get(url);
         if (!expected.delete(url)) throw new Error(`unexpected or duplicate URL ${url}`);
         checkDate(item, sitemap ? "lastmod" : "updated");
         if (!sitemap) checkDate(item, "published");
-        links(item, sitemap ? XHTML : ATOM);
+        links(item, sitemap ? XHTML : ATOM, page);
     }
-    if (expected.size) throw new Error(`missing URLs: ${[...expected].join(", ")}`);
+    if (expected.size) throw new Error(`missing URLs: ${[...expected.keys()].join(", ")}`);
 }

@@ -18,12 +18,16 @@ test("Atom requires a well-formed feed and one dated entry for each published tr
 });
 
 test("sitemap covers all indexable pages exactly once", () => {
-    const url = (slug) => `<url><loc>https://tsv.one/${slug}</loc><lastmod>${date}</lastmod></url>`;
+    const url = (slug, lang) => `<url><loc>https://tsv.one/${slug}</loc><lastmod>${date}</lastmod>
+        <xhtml:link rel="alternate" hreflang="${lang}" href="https://tsv.one/${slug}"/>
+        <xhtml:link rel="alternate" hreflang="x-default" href="https://tsv.one/${slug}"/></url>`;
     const check = (body) => checkXml("sitemap.xml",
-        `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>`, pages, assert.fail);
-    const valid = url("articles/a") + url("ru/articles/b");
+        `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${body}</urlset>`,
+        pages, assert.fail);
+    const valid = url("articles/a", "en") + url("ru/articles/b", "ru");
     check(valid);
+    assert.throws(() => check(valid.replace('href="https://tsv.one/', 'href="https://tsv.one.example/')), /hreflang/);
     assert.throws(() => check(""), /missing URLs/);
-    assert.throws(() => check(valid + url("articles/a")), /duplicate URL/);
-    assert.throws(() => check(valid + url("404")), /unexpected/);
+    assert.throws(() => check(valid + url("articles/a", "en")), /duplicate URL/);
+    assert.throws(() => check(valid + url("404", "en")), /unexpected/);
 });
