@@ -69,7 +69,7 @@ export default defineConfig({
         // JS minifier: Vite 8's default (Oxc). Measured against the previous
         // terser passes:5 setup on this codebase: main.js +11 B, terminal.js
         // −59 B gzip — parity, and a faster build. terser itself is still
-        // installed: html-minifier-next depends on it, and Vite resolves it as
+        // installed: html-minifier depends on it, and Vite resolves it as
         // its optional peer. The build just never calls it.
         minify: "oxc",
     },
