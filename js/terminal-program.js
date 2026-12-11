@@ -3,7 +3,7 @@
  * Accepts an array of objects with a `weight` property.
  * Returns null for empty arrays.
  */
-export function weightedRandom(items, random = Math.random) {
+function weightedRandom(items, random = Math.random) {
     if (items.length === 0) return null;
     const total = items.reduce((s, i) => s + i.weight, 0);
     let r = random() * total;
@@ -19,4 +19,17 @@ export function weightedRandom(items, random = Math.random) {
 export function selectEasterEgg(eggs, random = Math.random) {
     if (random() >= 0.2) return null;
     return weightedRandom(Object.values(eggs).filter(egg => egg.condition()), random);
+}
+
+// Display names can change or coincide, object keys identify the scenarios.
+export function selectScenario(scenarios, used, random = Math.random) {
+    const available = Object.entries(scenarios)
+        .filter(([id]) => !used.has(id))
+        .map(([id, scenario]) => ({ ...scenario, id }));
+    return weightedRandom(available, random);
+}
+
+export function terminalPath(cwd, path) {
+    const parts = path.split('/');
+    return parts[0] === '~' ? parts : [...cwd, ...parts];
 }

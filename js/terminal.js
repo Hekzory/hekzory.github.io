@@ -4,7 +4,7 @@
 // separate CSS file and loads it before the module runs), so pages that never
 // open the terminal never download them.
 import "../css/terminal.css";
-import { selectEasterEgg, weightedRandom } from './terminal-program.js';
+import { selectEasterEgg, selectScenario, terminalPath } from './terminal-program.js';
 
 let SYS;
 
@@ -301,8 +301,8 @@ const SCENARIOS = {
                 cmd: 'date', output: () => new Date().toLocaleString('en-US', {
                     weekday: 'short', month: 'short', day: 'numeric',
                     hour: '2-digit', minute: '2-digit', second: '2-digit',
-                    hour12: false
-                }) + ` MSK ${new Date().getFullYear()}`
+                    hour12: false, timeZone: 'Europe/Moscow', year: 'numeric'
+                }) + ' MSK'
             }
         ]
     },
@@ -678,9 +678,9 @@ class Terminal {
                 for (let i = 0; i < scenarioCount; i++) {
                     if (signal.aborted) return;
 
-                    const scenario = this.selectScenario(usedScenarios);
+                    const scenario = selectScenario(SCENARIOS, usedScenarios);
                     if (scenario) {
-                        usedScenarios.add(scenario.name);
+                        usedScenarios.add(scenario.id);
                         await this.playScenario(scenario, signal);
 
                         if (!signal.aborted && i < scenarioCount - 1) {
@@ -703,14 +703,9 @@ class Terminal {
         }
     }
 
-    selectScenario(exclude = new Set()) {
-        const available = Object.entries(SCENARIOS)
-            .filter(([name]) => !exclude.has(name))
-            .map(([name, scenario]) => ({ name, ...scenario }));
-        return weightedRandom(available);
-    }
-
     async playScenario(scenario, signal) {
+        this.currentPath = ['~'];
+        this.currentGitBranch = null;
         const ctx = this.createContext();
         const commands = scenario.commands(ctx);
 
@@ -765,10 +760,7 @@ class Terminal {
                 return this.formatLs(this.resolvePath(this.currentPath).children);
             case 'cat':
                 if (args[0]) {
-                    const target = args[0].replace('~/', '');
-                    const targetPath = target.startsWith('~')
-                        ? target.split('/')
-                        : [...this.currentPath, ...target.split('/')];
+                    const targetPath = terminalPath(this.currentPath, args[0]);
                     const node = this.resolvePathSafe(targetPath);
                     if (node && node.type === 'file') {
                         return node.content;
