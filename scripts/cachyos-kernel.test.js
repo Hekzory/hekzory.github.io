@@ -26,15 +26,39 @@ test("a temporary API outage gets one retry", async (t) => {
     assert.deepEqual(wait.mock.calls.map((call) => call.arguments), [[500]]);
 });
 
-test("an unavailable package API or unexpected package metadata rejects the lookup", async (t) => {
+test("two transient failures warn once and leave out the kernel version", async (t) => {
+    const fetch = t.mock.method(globalThis, "fetch");
+    for (const [reason, request] of [
+        ["HTTP 503", () => new Response(null, { status: 503 })],
+        ["HTTP 429", () => new Response(null, { status: 429 })],
+        ["timeout", () => { throw new DOMException("timed out", "TimeoutError"); }],
+        ["ECONNRESET", () => { throw new TypeError("fetch failed", { cause: { code: "ECONNRESET" } }); }],
+    ]) {
+        const wait = t.mock.fn();
+        const warn = t.mock.fn();
+        fetch.mock.mockImplementation(request);
+        fetch.mock.resetCalls();
+        assert.equal(await latestKernelRelease({ wait, warn }), "linux-cachyos");
+        assert.equal(fetch.mock.callCount(), 2);
+        assert.deepEqual(wait.mock.calls.map((call) => call.arguments), [[500]]);
+        assert.equal(warn.mock.callCount(), 1);
+        assert.ok(warn.mock.calls[0].arguments[0].includes(reason));
+    }
+});
+
+test("permanent HTTP, TLS and invalid response errors are not retried or hidden", async (t) => {
     const wait = t.mock.fn();
-    const fetch = t.mock.method(globalThis, "fetch", () => new Response(null, { status: 503 }));
-    await assert.rejects(latestKernelRelease({ wait }), /HTTP 503/);
-    assert.equal(fetch.mock.callCount(), 2);
-    assert.deepEqual(wait.mock.calls.map((call) => call.arguments), [[500]]);
+    const warn = t.mock.fn();
+    const fetch = t.mock.method(globalThis, "fetch", () => new Response(null, { status: 404 }));
+    await assert.rejects(latestKernelRelease({ wait, warn }), /HTTP 404/);
+    fetch.mock.mockImplementation(() => { throw new TypeError("fetch failed", { cause: { code: "CERT_HAS_EXPIRED" } }); });
+    await assert.rejects(latestKernelRelease({ wait, warn }), /fetch failed/);
+    fetch.mock.mockImplementation(() => new Response("broken"));
+    await assert.rejects(latestKernelRelease({ wait, warn }), SyntaxError);
     fetch.mock.mockImplementation(() => packageResponse("7.4.1-2", "linux-cachyos-lts"));
-    await assert.rejects(latestKernelRelease({ wait }), /Unexpected package metadata/);
+    await assert.rejects(latestKernelRelease({ wait, warn }), /Unexpected package metadata/);
     fetch.mock.mockImplementation(() => packageResponse("7.4-rc1"));
-    await assert.rejects(latestKernelRelease({ wait }), /Unexpected stable kernel version/);
-    assert.equal(wait.mock.callCount(), 1);
+    await assert.rejects(latestKernelRelease({ wait, warn }), /Unexpected stable kernel version/);
+    assert.equal(wait.mock.callCount(), 0);
+    assert.equal(warn.mock.callCount(), 0);
 });

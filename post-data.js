@@ -32,9 +32,8 @@ export function isTimestamp(value) {
         new Date(value.slice(0, 10)).toISOString().slice(0, 10) === value.slice(0, 10);
 }
 
-// All posts as { slug: record }, read fresh from articles/*.post.json. The
-// records are tiny and few, so we don't cache (keeps `vite dev` honest when a
-// record is edited). slug defaults to the filename if the record omits it, and
+// All posts as { slug: record }, read once per site snapshot.
+// A slug defaults to the filename if the record omits it, and
 // is validated so it can never break a path, attribute, URL, or JSON-LD string.
 export function loadPosts(root) {
     const dir = path.resolve(root, "articles");
@@ -137,14 +136,11 @@ function displayDate(iso, locale) {
     return fmt.format(date).replace(/\s*г\.$/, "");
 }
 
-// Posts newest-first, for listings (ISO dates sort lexically); slug breaks ties
-// so equal-date posts have a stable, filesystem-independent order. Exported so
-// the feed plugin orders entries exactly like the index cards do.
+// Cards, ItemList and Atom share the same newest-first order. Compare
+// publication times in UTC and break ties by slug across time zones.
 export function sortedPosts(posts) {
     return Object.values(posts).sort(
-        (a, b) =>
-            (b.datePublished || "").localeCompare(a.datePublished || "") ||
-            a.slug.localeCompare(b.slug)
+        (a, b) => Date.parse(b.datePublished) - Date.parse(a.datePublished) || a.slug.localeCompare(b.slug)
     );
 }
 
@@ -245,8 +241,7 @@ const shell = (content) =>
 // Validate the full plan before changing anything. Only an exact shell for
 // its own path is ours to remove. A hand-written draft can coexist with the
 // generated files, but must never become a build entry or be overwritten.
-export function generateShells(root) {
-    const posts = loadPosts(root);
+export function generateShells(root, posts = loadPosts(root)) {
     const dirs = ["articles", "ru/articles"];
     const routes = new Map();
     for (const [slug, record] of Object.entries(posts)) {

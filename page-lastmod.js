@@ -14,20 +14,21 @@
 // Whichever changed most recently wins. CSS/JS (<link>/<script> refs) and the
 // shared chrome on every page (nav/icons/speculation, and for posts the page
 // template itself) are presentation, not page content, so they're kept out of
-// the date — CSS/JS by construction, chrome via isChrome() below. Falls back
+// the date — CSS/JS by construction, chrome via CHROME_FILES below. Falls back
 // to a caller-supplied build time when git can't answer honestly (no repo,
 // shallow clone, uncommitted/untracked files).
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { localeOf } from "./i18n-paths.js";
-import { pageKey } from "./meta-resolve.js";
-import { postSlug, loadPosts } from "./post-data.js";
+import { LOCALES, localeOf } from "./i18n-paths.js";
+import { pageKey, pick } from "./meta-resolve.js";
+import { postSlug, postLocaleData } from "./post-data.js";
 import { expandLoads } from "./vite-plugin-html-inject.js";
 
+const maxBuffer = 64 * 1024 * 1024;
 function git(args) {
-    return execFileSync("git", args, { encoding: "utf-8" }).trim();
+    return execFileSync("git", args, { encoding: "utf-8", maxBuffer }).trim();
 }
 
 // A shallow clone (or no repo) can't give honest history; cache the verdict.
@@ -99,18 +100,105 @@ const getIn = (obj, dotted) =>
 // file) actually changed value. Walks newest -> oldest and returns the first
 // commit whose projection differs from the next-older one, i.e. the most recent
 // commit that touched *these* keys (ignoring unrelated edits to the same file).
-function jsonSubtreeLastMod(file, keyPaths) {
+function jsonSubtreeLastMod(file, keyPaths, defaults = {}) {
     const keys = [...new Set(keyPaths)].filter(Boolean).sort();
     if (keys.length === 0) return null;
     const hist = jsonHistory(file);
     if (hist.length === 0) return null;
-    const project = (data) => JSON.stringify(keys.map((k) => getIn(data, k) ?? null));
+    const project = (data) => JSON.stringify(keys.map((k) => getIn(data, k) ?? defaults[k] ?? null));
     for (let i = 0; i < hist.length; i++) {
         const cur = project(hist[i].data);
         const older = i + 1 < hist.length ? project(hist[i + 1].data) : null;
         if (cur !== older) return hist[i].date;
     }
     return hist[hist.length - 1].date;
+}
+
+// The index and the article consume different parts of a record. Compare
+// resolved values, so changing a fallback matters only where it was used.
+function postViews(record, locale) {
+    if (!record?.[locale]) return {};
+    const { title, excerpt, description, datePublished, section, tags } = postLocaleData(record, locale);
+    const img = record.image;
+    const image = img?.src && [img.src, img.width, img.height, img.type, pick(img.alt, locale), pick(img.caption, locale)];
+    // Adding or removing a translation also changes the remaining page's alternates.
+    const languages = LOCALES.filter((lang) => record[lang]);
+    return {
+        card: JSON.stringify([title, datePublished, excerpt]),
+        article: JSON.stringify([title, datePublished, description, section, tags, image, languages]),
+    };
+}
+
+// Walk the published branch once. Raw diffs give us both blob IDs even for
+// removals. A rename changes a card URL, so treat it as a removal + addition.
+// First-parent diffs include the net changes introduced by a merge.
+function readPostDates() {
+    const dates = new Map();
+    const changes = [];
+    const blobs = new Map();
+    const log = git(["log", "--first-parent", "--no-renames", "--raw", "--no-abbrev", "--format=%cI",
+        "--", ":(glob)articles/*.post.json"]);
+    let date;
+    for (const line of log.split("\n")) {
+        if (!line) continue;
+        if (!line.startsWith(":")) {
+            date = line;
+            continue;
+        }
+        const match = line.match(/^:\d+ \d+ ([0-9a-f]+) ([0-9a-f]+) \w\tarticles\/([a-z0-9-]+)\.post\.json$/);
+        if (!match) continue;
+        const [, before, after, slug] = match;
+        changes.push({ date, slug, before, after });
+        for (const id of [before, after]) if (!/^0+$/.test(id)) blobs.set(id, null);
+    }
+    if (!blobs.size) return dates;
+
+    // --batch frames each object as "<id> blob <bytes>\n<body>\n".
+    // Slice bytes before decoding: localized text is not single-byte.
+    const data = execFileSync("git", ["cat-file", "--batch"], {
+        input: [...blobs.keys()].join("\n") + "\n",
+        maxBuffer,
+    });
+    let pos = 0;
+    for (const id of blobs.keys()) {
+        const end = data.indexOf(10, pos);
+        const [hash, type, length] = data.toString("ascii", pos, end).split(" ");
+        const size = Number(length);
+        if (hash !== id || type !== "blob" || !Number.isSafeInteger(size) || end + size + 1 >= data.length) {
+            throw new Error(`Invalid git cat-file response for ${id}`);
+        }
+        pos = end + 1;
+        try {
+            blobs.set(id, JSON.parse(data.toString("utf8", pos, pos + size)));
+        } catch { /* No usable post at that revision. */ }
+        pos += size + 1;
+    }
+
+    // The first differing projection is the newest meaningful edit.
+    for (const { date, slug, before, after } of changes) {
+        for (const locale of LOCALES) {
+            const a = postViews(blobs.get(before), locale);
+            const b = postViews(blobs.get(after), locale);
+            const page = locale + "/" + slug;
+            if (a.card !== b.card && !dates.has(locale)) dates.set(locale, date);
+            if (a.article !== b.article && !dates.has(page)) dates.set(page, date);
+        }
+    }
+    return dates;
+}
+
+let postDates;
+function postLastMod(locale, slug, buildTime) {
+    if (gitUnusable()) return buildTime;
+    if (postDates === undefined) {
+        try {
+            postDates = readPostDates();
+        } catch (error) {
+            console.warn(`[lastmod] Cannot read post history: ${error.message}`);
+            postDates = null;
+        }
+    }
+    return postDates ? postDates.get(slug ? locale + "/" + slug : locale) : buildTime;
 }
 
 // The i18n-fanout's {{t.dotted.key}} tokens.
@@ -137,27 +225,18 @@ function resolveGraph(root, entryRel) {
     return { files: [...keysByFile.keys()], keysByFile };
 }
 
-// The meta.json keys a STATIC page renders into <title>/description/og. (Article
-// posts carry no meta.json entry — their title/description/dates/section/tags
-// live in the .post.json record, tracked as a file in pageLastMod — so for a
-// post this only tracks the global title/description fallbacks.) pageKey() is the
-// shared page-path folding, so it can't drift from the meta plugin's view.
-function metaPaths(entryRel, locale, meta) {
+// Post titles, descriptions and og:type never use the profile defaults.
+function metaPaths(entryRel, locale, meta, isPost) {
     const pageName = pageKey(entryRel);
     const ov = pageName ? meta?.pages?.[pageName] : null;
-    const paths = [];
-    // Title/description: track the *effective* source (page override, else the
-    // locale-resolved global) so a global edit only bumps pages that fall back.
-    paths.push(ov && ov.title != null ? `pages.${pageName}.title` : `title.${locale}`);
-    paths.push(
-        ov && ov.description != null ? `pages.${pageName}.description` : `description.${locale}`
-    );
-    if (pageName) {
-        paths.push(`pages.${pageName}.type`);
-        paths.push(`pages.${pageName}.robots`);
+    const paths = [`locales.${locale}.siteName`];
+    if (!meta?.locales?.[locale]?.siteName) paths.push("siteName");
+    if (pageName) paths.push(`pages.${pageName}.robots`);
+    if (!isPost) {
+        paths.push(ov?.title != null ? `pages.${pageName}.title` : `title.${locale}`);
+        paths.push(ov?.description != null ? `pages.${pageName}.description` : `description.${locale}`);
+        if (pageName) paths.push(`pages.${pageName}.type`);
     }
-    paths.push("siteName"); // og:site_name, shown on every page
-    paths.push(`locales.${locale}.siteName`); // its per-locale override, if any
     return paths;
 }
 
@@ -172,53 +251,40 @@ const CHROME_FILES = new Set([
     "components/speculation.html",
 ]);
 
-// For an article post the page template is chrome too: its content is the prose
-// partial plus the single-source record, and everything the template adds (the
-// back link, the feed <link>, the JSON-LD scaffold) is shared by every post.
-// Without this, one template edit re-dated every article's <lastmod>,
-// article:modified_time, dateModified and feed <updated> at once. Static pages
-// (home, resume, 404, the articles index) keep their templates as content —
-// there the template IS the page.
-function isChrome(file, isPost) {
-    return CHROME_FILES.has(file) || (isPost && file.startsWith("templates/"));
-}
-
 // Newest of a page's real inputs (composed HTML files + referenced i18n keys +
 // rendered meta keys), or `buildTime` when git can't answer honestly.
 export function pageLastMod(root, entryRel, { meta = {}, i18nDir = "i18n", buildTime } = {}) {
+    entryRel = entryRel.replace(/\\/g, "/");
     const locale = localeOf(entryRel);
     const { files, keysByFile } = resolveGraph(root, entryRel);
-    // An article post's prose + per-post strings live in its content partial and
-    // its single-source record; the generated route shell is gitignored (no git
-    // date), so the record carries the post's own metadata changes into the date.
     const slug = postSlug(entryRel);
-    const contentFiles = files.filter((f) => !isChrome(f, slug !== null));
-    const keys = [...new Set(contentFiles.flatMap((f) => [...keysByFile.get(f)]))];
+    const isIndex = /^(?:ru\/)?articles\/index\.html$/.test(entryRel);
+    const blog = isIndex || !!slug;
+    // The blog shells and templates provide presentation. Keep the index's
+    // localized headings and intro, and the post's actual prose dependencies.
+    const sources = files.filter((f) => !CHROME_FILES.has(f));
+    const contentFiles = blog ? sources.filter((f) => f !== entryRel && !f.startsWith("templates/")) : sources;
+    const keys = (isIndex ? sources : contentFiles).flatMap((f) => [...keysByFile.get(f)]);
+    if (blog) keys.push("person.name", "art.crumb_home", "art.title");
     // Schema translations used to be visible to the HTML token scanner.
     // Keep these dependencies when JSON-LD is assembled from objects.
-    const profile = /^(?:ru\/)?(index|resume)\.html$/.exec(entryRel.replace(/\\/g, "/"));
+    const profile = /^(?:ru\/)?(index|resume)\.html$/.exec(entryRel);
     if (profile) {
         keys.push("person", "home.role", "schema.site_desc", "schema.person_desc",
             "resume.edu.school", "resume.edu.degree", "resume.edu.honors");
         if (profile[1] === "resume") keys.push("schema.page_resume", "art.crumb_home", "resume.crumb");
         else keys.push("schema.page_home");
     }
-    // The articles index is built from {{article_list}}/{{index_ld}} (not a
-    // <load> graph the walker sees), so fold every post record's date in — adding
-    // or editing a post must freshen the index too.
-    const isArticleIndex = /^(?:ru\/)?articles\/index\.html$/.test(entryRel.replace(/\\/g, "/"));
-    if (isArticleIndex) keys.push("person.name", "art.crumb_home");
-    const postDates = isArticleIndex
-        ? Object.keys(loadPosts(root)).map((s) => fileLastMod(`articles/${s}.post.json`))
-        : [];
+    // Before the author name was localized, blog JSON-LD used the site's
+    // English name. Moving that same name to a dictionary didn't change it.
+    const defaults = blog ? { "person.name": meta.siteName } : {};
     const candidates = [
         ...contentFiles.map(fileLastMod),
-        profile || isArticleIndex ? fileLastMod("json-ld.js") : null,
+        profile ? fileLastMod("json-ld.js") : null,
         profile ? jsonSubtreeLastMod("meta.json", ["authorEmail"]) : null,
-        slug ? fileLastMod(`articles/${slug}.post.json`) : null,
-        ...postDates,
-        jsonSubtreeLastMod(path.posix.join(i18nDir, `${locale}.json`), keys),
-        jsonSubtreeLastMod("meta.json", metaPaths(entryRel, locale, meta)),
+        blog ? postLastMod(locale, slug, buildTime) : null,
+        jsonSubtreeLastMod(path.posix.join(i18nDir, `${locale}.json`), keys, defaults),
+        jsonSubtreeLastMod("meta.json", metaPaths(entryRel, locale, meta, !!slug)),
     ].filter(Boolean);
     if (candidates.length === 0) return buildTime;
     return candidates.reduce((a, b) =>

@@ -1,11 +1,9 @@
-import fs from "fs/promises";
-import { existsSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import path from "path";
 import { siblings, localeOf, abs, availableLocales } from "./i18n-paths.js";
 import { resolvePageMeta, pick } from "./meta-resolve.js";
 import { pageLastMod } from "./page-lastmod.js";
-import { loadPosts, postSlug, postLocaleData } from "./post-data.js";
+import { postSlug, postLocaleData } from "./post-data.js";
 
 // Make the navigation opt-in available before external stylesheets arrive.
 const VIEW_TRANSITION_CSS = "@view-transition{navigation:auto}";
@@ -36,25 +34,22 @@ function pageCsp(csp, nonce) {
 // attribute values of the tags it injects.
 const escapeText = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export default function htmlMetaPlugin(options = {}) {
+export default function htmlMetaPlugin(site, options = {}) {
     const {
-        metaFile = "meta.json",
-        encoding = "utf-8",
         defaultViewport = "width=device-width,initial-scale=1",
         defaultCharset = "utf-8",
     } = options;
 
-    let root = process.cwd();
+    const { root } = site;
     let isDev = false;
 
     return {
         name: "vite-plugin-html-meta",
         configResolved(config) {
-            root = config.root;
             isDev = config.command === "serve";
         },
-        async transformIndexHtml(html, ctx) {
-            const metaData = JSON.parse(await fs.readFile(path.resolve(metaFile), encoding));
+        transformIndexHtml(html, ctx) {
+            const { meta: metaData, posts } = site;
 
             // English is the default locale at the root; Russian lives under /ru/.
             const rel = ctx.filename ? path.relative(root, ctx.filename).replace(/\\/g, "/") : "index.html";
@@ -69,12 +64,12 @@ export default function htmlMetaPlugin(options = {}) {
 
             // Which locales actually ship a page for this URL. A single-language
             // post (or the dropped ru 404) must not advertise a twin that 404s.
-            const have = availableLocales(rel, (f) => existsSync(path.resolve(root, f)));
+            const have = availableLocales(rel, site.pages);
 
             // Article posts are driven by their single-source record
             // (articles/<slug>.post.json), not by a meta.json "pages" entry.
             const slug = postSlug(rel);
-            const post = slug ? loadPosts(root)[slug] : null;
+            const post = slug ? posts[slug] : null;
             const pd = post ? postLocaleData(post, locale) : null;
             const type = pd ? "article" : meta.type || metaData.type;
             const description = pd ? pd.description : meta.description;
@@ -197,8 +192,7 @@ export default function htmlMetaPlugin(options = {}) {
             // tags come from the post record; modified is the same git "content last
             // changed" date the sitemap <lastmod> and {{modified}} use.
             if (type === "article") {
-                const buildTime = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-                const modified = pageLastMod(root, rel, { meta: metaData, buildTime });
+                const modified = pageLastMod(root, rel, site);
                 if (pd.datePublished) property("article:published_time", pd.datePublished);
                 if (modified) property("article:modified_time", modified);
                 // Author as the canonical profile URL (matches the JSON-LD #person url).

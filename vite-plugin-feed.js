@@ -1,9 +1,8 @@
-import fs from "node:fs/promises";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { SITE_ORIGIN, abs, LOCALES } from "./i18n-paths.js";
 import { pageLastMod } from "./page-lastmod.js";
-import { loadPosts, sortedPosts, postLocaleData, buildPostFigure } from "./post-data.js";
+import { sortedPosts, postLocaleData, buildPostFigure } from "./post-data.js";
 import { resolvePageMeta } from "./meta-resolve.js";
 
 // One Atom 1.0 feed per locale — /feed.xml and /ru/feed.xml — generated from the
@@ -56,51 +55,31 @@ function renderProse(root, rel, record, locale, dict) {
     return html.trim();
 }
 
-export default function feedPlugin({ outDir = "dist", i18nDir = "i18n" } = {}) {
-    let root = process.cwd();
+export default function feedPlugin(site) {
     return {
         name: "vite-plugin-feed",
         apply: "build",
-        configResolved(config) {
-            root = config.root;
-        },
-        async closeBundle() {
-            const buildTime = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-            let meta = {};
-            try {
-                meta = JSON.parse(readFileSync(path.resolve(root, "meta.json"), "utf-8"));
-            } catch {
-                /* meta.json optional; the feed falls back to bare defaults */
-            }
-            const posts = loadPosts(root);
+        generateBundle() {
+            const { root, meta, posts, dictionaries, buildTime } = site;
             const authorEmail = meta.authorEmail;
 
             for (const locale of LOCALES) {
                 // Same resolution as og:site_name in vite-plugin-html-meta.js.
                 const author = meta.locales?.[locale]?.siteName || meta.siteName || "";
                 const base = locale === "ru" ? "/ru" : "";
-                const dict = JSON.parse(
-                    readFileSync(path.resolve(root, i18nDir, `${locale}.json`), "utf-8")
-                );
+                const dict = dictionaries[locale];
                 const indexRel = `${locale === "ru" ? "ru/" : ""}articles/index.html`;
                 const { meta: indexMeta } = resolvePageMeta(meta, indexRel, locale);
 
                 const entries = [];
                 const updatedDates = [];
                 for (const record of sortedPosts(posts)) {
-                    // A post exists in a locale only if its prose does — the same
-                    // rule generateShells() uses, so a single-language post shows
-                    // up in exactly one feed instead of 404ing from the other.
+                    const route = `${base ? "ru/" : ""}articles/${record.slug}.html`;
+                    if (!site.pages.has(route)) continue;
                     const proseRel = `${base ? "ru/" : ""}articles/content/${record.slug}.html`;
-                    if (!existsSync(path.resolve(root, proseRel))) continue;
-
                     const d = postLocaleData(record, locale);
                     const url = abs(`${base}/articles/${record.slug}`);
-                    const updated = pageLastMod(root, `${base ? "ru/" : ""}articles/${record.slug}.html`, {
-                        meta,
-                        i18nDir,
-                        buildTime,
-                    });
+                    const updated = pageLastMod(root, route, site);
                     updatedDates.push(updated);
                     const categories = d.tags
                         .map((t) => `\n    <category term="${xml(t)}"/>`)
@@ -155,9 +134,7 @@ export default function feedPlugin({ outDir = "dist", i18nDir = "i18n" } = {}) {
                     entries.join("\n") +
                     `\n</feed>\n`;
 
-                const out = path.resolve(outDir, base ? "ru/feed.xml" : "feed.xml");
-                await fs.mkdir(path.dirname(out), { recursive: true });
-                await fs.writeFile(out, doc, "utf-8");
+                this.emitFile({ type: "asset", fileName: base ? "ru/feed.xml" : "feed.xml", source: doc });
             }
         },
     };

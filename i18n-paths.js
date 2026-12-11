@@ -60,13 +60,10 @@ export function siblingFiles(relPath) {
     return { en, ru: "ru/" + en };
 }
 
-// Which locales actually have a built page for this entry, given an existence
-// predicate (callers pass one bound to the build root). A single-language
-// article has no twin, so its absent locale must be dropped from hreflang /
-// og:locale:alternate / sitemap alternates rather than advertised as a 404.
-export function availableLocales(relPath, exists) {
+// A language alternate must be a build entry, even if drafts exist on disk.
+export function availableLocales(relPath, pages) {
     const f = siblingFiles(relPath);
-    return { en: exists(f.en), ru: exists(f.ru) };
+    return { en: pages.has(f.en), ru: pages.has(f.ru) };
 }
 
 // Full sibling set for a build entry.
