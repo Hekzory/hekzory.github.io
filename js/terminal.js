@@ -1,12 +1,24 @@
 // Terminal system — lazy-loaded on desktop + index only.
 // SYS is injected by initTerminal() from main.js.
 // The drawer's own styles ride along with this chunk (Vite emits them as a
-// separate CSS file and loads it before the module runs), so pages that never
-// open the terminal never download them.
+// separate CSS file and loads it before the module runs). Hover or focus can
+// warm this chunk up without starting the terminal.
 import "../css/terminal.css";
 import { selectEasterEgg, selectScenario, terminalPath } from './terminal-program.js';
 
 let SYS;
+let battery;
+
+async function readBattery() {
+    // An optional Easter egg should never block playback on a stalled API.
+    try {
+        if (!navigator.getBattery) return;
+        battery = await Promise.race([
+            navigator.getBattery(),
+            new Promise(resolve => setTimeout(resolve, 100)),
+        ]);
+    } catch { /* unavailable */ }
+}
 
 // Fresh-element HTML injection helper. Used instead of `.innerHTML = ...` so
 // intent is clearer — we're populating newly-created elements, not replacing
@@ -575,14 +587,11 @@ const EASTER_EGGS = {
 
     // Battery saver — device battery ≤ 20%
     battery_saver: {
-        condition: () => {
-            // Checked async in trackBattery(); result cached
-            return Terminal._batteryLow === true;
-        },
+        condition: () => battery?.level <= 0.2 && !battery.charging,
         weight: 25,
         commands: (ctx) => {
-            const lvl = Terminal._batteryLevel ?? 15;
-            const charging = Terminal._batteryCharging ? 'charging' : 'discharging';
+            const lvl = battery.level;
+            const charging = battery.charging ? 'charging' : 'discharging';
             return [
                 {
                     cmd: 'upower -i /org/freedesktop/UPower/devices/battery_BAT0', output: `  native-path:          BAT0\n  model:                LGC-LGC4.5\n  energy-full:          48.8 Wh\n  energy-rate:          12.4 W\n  percentage:           ${Math.round(lvl * 100)}%\n  state:                ${charging}\n  time to empty:        ${Math.round(lvl * 100 * 2.4)} minutes`
@@ -619,25 +628,6 @@ const EASTER_EGGS = {
  * Terminal Class - Animation-only, no interactivity
  */
 class Terminal {
-    /** @type {boolean|undefined} */
-    static _batteryLow;
-    /** @type {number|undefined} */
-    static _batteryLevel;
-    /** @type {boolean|undefined} */
-    static _batteryCharging;
-    static {
-        // One-shot async battery probe — result cached on class
-        if (navigator.getBattery) {
-            navigator.getBattery().then(b => {
-                Terminal._batteryLevel = b.level;
-                Terminal._batteryCharging = b.charging;
-                Terminal._batteryLow = b.level <= 0.2 && !b.charging;
-            }).catch(() => { Terminal._batteryLow = false; });
-        } else {
-            Terminal._batteryLow = false;
-        }
-    }
-
     constructor(element) {
         this.element = element;
         this.fs = createFileSystem();
@@ -650,6 +640,7 @@ class Terminal {
         this.abortController = null;
 
         this.trackVisit();
+        this.batteryReady = readBattery();
     }
 
     trackVisit() {
@@ -668,6 +659,8 @@ class Terminal {
         const { signal } = this.abortController;
 
         try {
+            await this.batteryReady;
+            if (signal.aborted) return;
             const easterEgg = selectEasterEgg(EASTER_EGGS);
             if (easterEgg) {
                 await this.playScenario(easterEgg, signal);
@@ -1106,8 +1099,8 @@ class Terminal {
 
 /**
  * Bootstraps the terminal on the index page.
- * Safe to call once — attaches close/keyboard/swipe listeners and creates a
- * Terminal instance bound to #terminal-output. The toggle-tile activation
+ * Safe to call once — attaches close/keyboard/swipe listeners. The first
+ * actual open creates the Terminal instance. The toggle-tile activation
  * listeners live in main.js (they trigger the lazy import of this module);
  * the returned openTerminal callback is what they invoke.
  */
@@ -1120,13 +1113,14 @@ export function initTerminal(systemConfig) {
     const terminalTile = document.querySelector('.terminal-tile');
     if (!output || !terminalTile || !terminalToggleTile || !terminalCloseBtn) return () => { };
 
-    const term = new Terminal(output);
+    let term;
     const narrowScreen = matchMedia('(max-width: 768px)');
 
     const openTerminal = () => {
         // The lazy import can finish after the opener has disappeared on resize.
         if (narrowScreen.matches || !terminalTile.inert) return;
 
+        term ??= new Terminal(output);
         terminalTile.inert = false;
         terminalTile.classList.add('terminal-open');
         terminalToggleTile.classList.add('hidden');

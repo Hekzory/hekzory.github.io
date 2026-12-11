@@ -224,17 +224,32 @@
             kernel: document.getElementById('sys-kernel').textContent,
             user: 'oleg',
         };
-        let terminalReady = null;
-        const loadTerminal = () =>
-            terminalReady ??= import('./terminal.js').then(({ initTerminal }) => initTerminal(system));
+        // A warm-up may fail offline. Let activation try the import again.
+        const loadTerminal = () => import('./terminal.js');
+        const warmUp = () => loadTerminal().catch(() => {});
+        terminalToggleTile.addEventListener('pointerenter', warmUp, { once: true });
+        terminalToggleTile.addEventListener('focus', warmUp, { once: true });
 
-        terminalToggleTile.addEventListener('pointerenter', loadTerminal, { once: true });
-        terminalToggleTile.addEventListener('focus', loadTerminal, { once: true });
+        let openTerminal;
+        let reload = false;
+        terminalToggleTile.addEventListener('click', async () => {
+            if (reload) return location.reload();
 
-        // The tile is a <button>, so Enter/Space already arrive here as clicks.
-        terminalToggleTile.addEventListener('click', () => {
-            loadTerminal().then((openTerminal) => openTerminal());
+            if (!openTerminal) {
+                try {
+                    const { initTerminal } = await loadTerminal();
+                    openTerminal ??= initTerminal(system);
+                } catch {
+                    // A missing chunk after a deploy may require fresh HTML.
+                    // Offer a reload without discarding the page automatically.
+                    reload = true;
+                    terminalToggleTile.querySelector('span').textContent = terminalToggleTile.dataset.reload;
+                    return;
+                }
+            }
+            openTerminal();
         });
+        terminalToggleTile.classList.remove('hidden');
     }
 
     // --- Article code: double-click selects the whole <code> ---

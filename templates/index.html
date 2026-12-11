@@ -154,11 +154,12 @@
         <!-- Terminal Toggle Tile. A real <button>: focusability, Enter/Space
              activation and the button role all come for free, and the visible
              label is the accessible name (so no aria-label to keep in sync). -->
-        <button type="button" class="tile terminal-toggle-tile" id="terminal-toggle-tile">
+        <button type="button" class="tile terminal-toggle-tile hidden" id="terminal-toggle-tile"
+            data-reload="{{t.home.terminal_reload}}">
             <svg class="icon" aria-hidden="true">
                 <use href="#i-term"></use>
             </svg>
-            <span>{{t.home.terminal_open}}</span>
+            <span aria-live="polite">{{t.home.terminal_open}}</span>
         </button>
 
         <!-- Terminal / Footer Tile. Parked offscreen with a transform while

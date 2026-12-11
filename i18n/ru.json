@@ -36,6 +36,7 @@
         "resume_link": "Открыть резюме",
         "connections": "Контакты",
         "terminal_open": "Открыть терминал",
+        "terminal_reload": "Терминал недоступен. Перезагрузить страницу",
         "terminal_title": "Терминал",
         "terminal_close": "Закрыть терминал"
     },

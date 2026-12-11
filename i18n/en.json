@@ -36,6 +36,7 @@
         "resume_link": "View resume",
         "connections": "Connections",
         "terminal_open": "Open Terminal System",
+        "terminal_reload": "Terminal unavailable. Reload page",
         "terminal_title": "Terminal",
         "terminal_close": "Close Terminal"
     },
