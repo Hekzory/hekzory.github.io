@@ -29,13 +29,8 @@ export const esc = (s) =>
 // is validated so it can never break a path, attribute, URL, or JSON-LD string.
 export function loadPosts(root) {
     const dir = path.resolve(root, "articles");
-    const out = {};
-    let files = [];
-    try {
-        files = readdirSync(dir).filter((f) => f.endsWith(".post.json"));
-    } catch {
-        return out;
-    }
+    const out = Object.create(null);
+    const files = readdirSync(dir).filter((f) => f.endsWith(".post.json"));
     for (const f of files) {
         const fallback = f.slice(0, -".post.json".length);
         let rec;
@@ -44,10 +39,15 @@ export function loadPosts(root) {
         } catch (e) {
             throw new Error(`[posts] ${f}: ${e.message}`);
         }
-        rec.slug = rec.slug || fallback;
+        if (rec.slug === undefined) rec.slug = fallback;
         if (!SLUG_RE.test(rec.slug)) {
             throw new Error(`[posts] ${f}: invalid slug "${rec.slug}" (use lowercase letters, digits, and hyphens)`);
         }
+        if (rec.slug === "index" || rec.slug === "404") {
+            throw new Error(`[posts] ${f}: reserved slug "${rec.slug}"`);
+        }
+        // One filename per route also makes duplicate slugs impossible.
+        if (rec.slug !== fallback) throw new Error(`[posts] ${f}: slug must match filename "${fallback}"`);
         out[rec.slug] = rec;
     }
     return out;
@@ -229,35 +229,41 @@ export function buildPostJsonLd({ record, locale, canonical, origin, base, blogN
 const shell = (content) =>
     `<load src="templates/article-post.html" content="${content}" />\n`;
 
-// Regenerate the per-post route shells from the manifest, pruning any stale ones
-// (a deleted record) so the route list always mirrors articles/*.post.json. A
-// locale's shell is written only when its prose partial exists, which makes a
-// single-language post buildable (the absent locale drops out of hreflang/og/
-// sitemap downstream); a record with no prose at all fails loud, naming itself.
-// The index shells (articles/index.html, ru/articles/index.html) are real source
-// and preserved. Called from vite.config before entries are scanned.
+// Validate the full plan before changing anything. Only an exact shell for
+// its own path is ours to remove. A hand-written draft can coexist with the
+// generated files, but must never become a build entry or be overwritten.
 export function generateShells(root) {
     const posts = loadPosts(root);
-    for (const dir of ["articles", "ru/articles"]) {
-        const abs = path.resolve(root, dir);
-        let existing = [];
-        try {
-            existing = readdirSync(abs);
-        } catch {
-            continue;
-        }
-        for (const f of existing) {
-            if (f.endsWith(".html") && f !== "index.html") rmSync(path.join(abs, f));
-        }
-    }
+    const dirs = ["articles", "ru/articles"];
+    const routes = new Map();
     for (const slug of Object.keys(posts)) {
-        const hasEn = existsSync(path.resolve(root, `articles/content/${slug}.html`));
-        const hasRu = existsSync(path.resolve(root, `ru/articles/content/${slug}.html`));
-        if (!hasEn && !hasRu) {
-            throw new Error(`[posts] ${slug}: no prose found (expected articles/content/${slug}.html and/or its ru/ twin)`);
+        const before = routes.size;
+        for (const dir of dirs) {
+            const content = `${dir}/content/${slug}`;
+            if (existsSync(path.resolve(root, `${content}.html`))) {
+                routes.set(`${dir}/${slug}.html`, shell(content));
+            }
         }
-        if (hasEn) writeFileSync(path.resolve(root, `articles/${slug}.html`), shell(`articles/content/${slug}`));
-        if (hasRu) writeFileSync(path.resolve(root, `ru/articles/${slug}.html`), shell(`ru/articles/content/${slug}`));
+        if (routes.size === before) throw new Error(`[posts] ${slug}: no prose found in either locale`);
     }
-    return Object.keys(posts);
+
+    const stale = [];
+    const missing = new Map(routes);
+    for (const dir of dirs) {
+        for (const entry of readdirSync(path.resolve(root, dir), { withFileTypes: true })) {
+            const rel = `${dir}/${entry.name}`;
+            const slug = postSlug(rel);
+            if (!slug || !SLUG_RE.test(slug)) continue;
+            const file = path.resolve(root, rel);
+            if (entry.isFile() && readFileSync(file, "utf8") === shell(`${dir}/content/${slug}`)) {
+                if (!missing.delete(rel)) stale.push(file);
+            } else if (slug in posts) {
+                throw new Error(`[posts] ${rel}: refusing to overwrite a hand-written file`);
+            }
+        }
+    }
+
+    for (const [rel, body] of missing) writeFileSync(path.resolve(root, rel), body, { flag: "wx" });
+    for (const file of stale) rmSync(file);
+    return new Set(routes.keys());
 }
