@@ -232,27 +232,31 @@ li {
     }
 }
 
-/* Keep a dark canvas behind the snapshots during cross-document navigation. */
+/* Chrome can render the outgoing snapshots as white rectangles, including
+   the separate bar and avatar. Only paint the incoming page. */
 ::view-transition {
     background-color: var(--bg);
 }
 
-/* The page and bar are opaque. Fade in just the new snapshot so a late
-   frame can't expose the canvas or add the two snapshots' brightness.
-   The avatar still uses the browser's shared-element animation. */
-::view-transition-old(root),
-::view-transition-old(waybar) {
-    animation: none;
+::view-transition-old(*) {
+    display: none;
+}
+
+/* Keep shared elements visible as their groups move. Start the page fade
+   partway in so the first frame already contains readable content. */
+::view-transition-new(waybar),
+::view-transition-new(avatar) {
+    animation-name: none;
 }
 
 ::view-transition-new(root),
-::view-transition-new(waybar) {
+::view-transition-new(avatar):only-child {
     animation-name: page-in;
 }
 
 @keyframes page-in {
     from {
-        opacity: 0;
+        opacity: 0.6;
     }
 }
 
