@@ -232,7 +232,30 @@ li {
     }
 }
 
-/* The document head opts into cross-document View Transitions. */
+/* Keep a dark canvas behind the snapshots during cross-document navigation. */
+::view-transition {
+    background-color: var(--bg);
+}
+
+/* The page and bar are opaque. Fade in just the new snapshot so a late
+   frame can't expose the canvas or add the two snapshots' brightness.
+   The avatar still uses the browser's shared-element animation. */
+::view-transition-old(root),
+::view-transition-old(waybar) {
+    animation: none;
+}
+
+::view-transition-new(root),
+::view-transition-new(waybar) {
+    animation-name: page-in;
+}
+
+@keyframes page-in {
+    from {
+        opacity: 0;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
 
     ::view-transition-group(*),
