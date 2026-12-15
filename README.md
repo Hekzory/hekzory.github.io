@@ -16,3 +16,22 @@ GitHub-репозиторий сайта-визитки
 <p align="center">
 Содержит краткую информацию и контакты · <a href="https://tsv.one/">tsv.one</a>
 </p>
+
+## Локальная сборка
+
+Нужны Git, Node.js ≥ 24.21.0 и версия pnpm из поля `packageManager` в
+[`package.json`](./package.json). В [CI](./.github/workflows/deploy.yml) используется Node.js 26.
+
+Из корня репозитория:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build && pnpm run check
+```
+
+Сборка сохраняет сайт в `dist/`. Проверка валидирует собранные страницы,
+ссылки и метаданные, а затем запускает тесты.
+
+Для точных дат `<lastmod>` в `sitemap.xml` нужна полная история Git:
+в клоне с `--depth` сборка подставляет своё время. Чтобы догрузить историю,
+выполните `git fetch --unshallow`.
