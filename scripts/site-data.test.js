@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { loadSiteData } from "../site-data.js";
 import injectHtml from "../vite-plugin-html-inject.js";
+import i18nFanoutPlugin from "../vite-plugin-i18n-fanout.js";
 
 test("dev reloads shared data and updates generated routes after a valid edit", (t) => {
     const root = mkdtempSync(join(tmpdir(), "site-data-"));
@@ -54,4 +55,26 @@ test("dev reloads shared data and updates generated routes after a valid edit", 
     assert.ok(!existsSync(join(root, route)));
     update(route);
     assert.equal(send.mock.callCount(), 4);
+});
+
+test("article cards and JSON-LD only list published translations in the same order", () => {
+    const root = import.meta.dirname;
+    const dict = { art: { title: "Blog", intro: "Intro", crumb_home: "Home" }, person: { name: "Author" } };
+    const fields = { title: "Title", description: "Description", excerpt: "Text" };
+    const posts = {
+        both: { slug: "both", datePublished: "2026-01-01T00:00:00Z", en: fields, ru: fields },
+        en: { slug: "en", datePublished: "2026-02-01T00:00:00Z", en: fields },
+        ru: { slug: "ru", datePublished: "2026-03-01T00:00:00Z", ru: fields },
+    };
+    const pages = new Set(["articles/both.html", "ru/articles/both.html", "articles/en.html", "ru/articles/ru.html"]);
+    const plugin = i18nFanoutPlugin({ root, posts, pages, dictionaries: { en: dict, ru: dict } });
+    for (const [dir, lang] of [["articles", "en"], ["ru/articles", "ru"]]) {
+        const [cards, json] = plugin.transformIndexHtml("{{article_list}}\n{{index_ld}}",
+            { filename: join(root, dir, "index.html") }).split("\n");
+        const paths = [`/${dir}/${lang}`, `/${dir}/both`];
+        assert.deepEqual(Array.from(cards.matchAll(/href="([^"]+)"/g), m => m[1]), paths);
+        const items = JSON.parse(json)["@graph"].find(node => node["@type"] === "ItemList").itemListElement;
+        assert.deepEqual(items.map(({ position, url }) => [position, url]),
+            paths.map((path, i) => [i + 1, `https://tsv.one${path}`]));
+    }
 });

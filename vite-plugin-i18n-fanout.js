@@ -125,8 +125,11 @@ export default function i18nFanoutPlugin(site) {
             // Articles index: the post cards + their JSON-LD ItemList are generated
             // from the manifest (newest-first), so adding a post needs no edit here.
             if (html.includes("{{article_list}}")) {
-                data.article_list = indexCards(posts, locale, base);
-                data.index_ld = indexJsonLd(page, indexItems(posts, locale, SITE_ORIGIN, base));
+                const published = Object.values(posts).filter((record) =>
+                    site.pages.has(`${base ? "ru/" : ""}articles/${record.slug}.html`)
+                );
+                data.article_list = indexCards(published, locale, base);
+                data.index_ld = indexJsonLd(page, indexItems(published, locale, SITE_ORIGIN, base));
             }
 
             // Dictionary tokens first (keys contain dots).
