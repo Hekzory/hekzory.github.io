@@ -16,6 +16,6 @@
     "devDependencies": {
         "html-minifier": "^5.5.3",
         "saxes": "^6.0.0",
-        "vite": "^8.4.2"
+        "vite": "^8.4.3"
     }
 }
