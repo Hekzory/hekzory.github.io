@@ -311,10 +311,10 @@ const SCENARIOS = {
     identity_check: {
         name: 'Identity Check',
         weight: 6,
-        commands: (ctx) => [
+        commands: () => [
             { cmd: 'whoami', output: () => SYS.user },
             { cmd: 'hostname', output: () => SYS.host },
-            { cmd: 'pwd', output: () => ctx.cwdString() },
+            { cmd: 'pwd' },
             {
                 cmd: 'date', output: () => new Date().toLocaleString('en-US', {
                     weekday: 'short', month: 'short', day: 'numeric',
@@ -739,7 +739,6 @@ class Terminal {
     createContext() {
         return {
             cd: (path) => { this.currentPath = path; },
-            cwdString: () => this.currentPath.join('/'),
             clear: () => { this.element.replaceChildren(); }
         };
     }
