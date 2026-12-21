@@ -3,8 +3,7 @@
 > Personal website of Oleg Tsvetkov (handle: Hekzory), a Software Engineer at VK
 > (VK Ads, DevExp team) focused on DevOps, CI/CD, and infrastructure - Consul
 > service mesh, Python, Go, Docker. Based in Moscow, Russia. The site is
-> bilingual: English is the default at the root, Russian mirrors every page
-> under /ru/.
+> bilingual: English is the default at the root; Russian pages live under /ru/.
 
 ## Pages
 
@@ -24,8 +23,8 @@
 ## Languages
 
 - English is the default and lives at the root (e.g. /, /resume, /articles/, /articles/<slug>).
-- Russian mirrors every page under /ru/ (e.g. /ru/, /ru/resume, /ru/articles/, /ru/articles/<slug>).
-- Both directions are reciprocally linked via hreflang; x-default points to the English version.
+- Russian pages live under /ru/ (e.g. /ru/, /ru/resume, /ru/articles/). An article may be published in only one language; use the article index for the language you want.
+- On indexable pages, hreflang lists only published versions; x-default points to English when available, otherwise Russian.
 
 ## Links
 
