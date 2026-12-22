@@ -5,7 +5,7 @@
 // warm this chunk up without starting the terminal.
 import "../css/terminal.css";
 import { pageWeight } from './terminal-du.js';
-import { selectEasterEgg, selectScenario, terminalPath } from './terminal-program.js';
+import { moscowTime, selectEasterEgg, selectScenario, terminalPath } from './terminal-program.js';
 
 let SYS;
 let battery;
@@ -569,8 +569,7 @@ const EASTER_EGGS = {
                 { cmd: 'echo $TZ', output: tz },
                 {
                     cmd: 'date -d "TZ=Europe/Moscow"', output: () => {
-                        const msk = new Date(Date.now() + (offsetMin + 180) * 60000);
-                        return `Moscow: ${msk.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })} MSK`;
+                        return `Moscow: ${moscowTime()} MSK`;
                     }
                 }
             ];
