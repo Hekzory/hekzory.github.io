@@ -33,3 +33,7 @@ export function terminalPath(cwd, path) {
     const parts = path.split('/');
     return parts[0] === '~' ? parts : [...cwd, ...parts];
 }
+
+export function moscowTime(date = new Date()) {
+    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Moscow' });
+}

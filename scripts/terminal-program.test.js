@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { selectEasterEgg, selectScenario, terminalPath } from "../js/terminal-program.js";
+import { moscowTime, selectEasterEgg, selectScenario, terminalPath } from "../js/terminal-program.js";
 
 test("even a permanent match leaves ordinary terminal programs reachable", () => {
     const eggs = {
@@ -31,4 +31,17 @@ test("paths starting with ~/ ignore the current directory", () => {
     const cwd = ["~", "projects"];
     assert.deepEqual(terminalPath(cwd, "~/.gitconfig"), ["~", ".gitconfig"]);
     assert.deepEqual(terminalPath(cwd, "dotfiles/install.sh"), ["~", "projects", "dotfiles", "install.sh"]);
+});
+
+test("Moscow time is independent of the visitor's daylight-saving transitions", () => {
+    const previousTZ = process.env.TZ;
+    try {
+        process.env.TZ = "America/New_York";
+        assert.equal(moscowTime(new Date("2026-03-08T04:30:00Z")), "07:30");
+        assert.equal(moscowTime(new Date("2026-11-01T02:30:00Z")), "05:30");
+        assert.equal(moscowTime(new Date("2026-03-08T21:05:00Z")), "00:05");
+    } finally {
+        if (previousTZ === undefined) delete process.env.TZ;
+        else process.env.TZ = previousTZ;
+    }
 });
