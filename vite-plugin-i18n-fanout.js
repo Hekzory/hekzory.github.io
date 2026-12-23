@@ -65,7 +65,7 @@ export default function i18nFanoutPlugin(site) {
                 en_href: enHref,
                 ru_href: ruHref,
                 // The other locale's counterpart (used by the suggestion banner).
-                alt_href: locale === "en" ? ruHref : enHref,
+                alt_href: have.en && have.ru ? (locale === "en" ? ruHref : enHref) : "",
                 en_active: locale === "en" ? "active" : "",
                 ru_active: locale === "ru" ? "active" : "",
                 en_current: locale === "en" ? 'aria-current="page"' : "",

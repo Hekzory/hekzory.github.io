@@ -78,3 +78,15 @@ test("article cards and JSON-LD only list published translations in the same ord
             paths.map((path, i) => [i + 1, `https://tsv.one${path}`]));
     }
 });
+
+test("language suggestions require a published counterpart; manual switches still work", () => {
+    const root = import.meta.dirname;
+    const pages = new Set(["404.html", "index.html", "ru/index.html", "ru/resume.html"]);
+    const plugin = i18nFanoutPlugin({ root, posts: {}, pages, dictionaries: { en: {}, ru: {} } });
+    const links = (rel) => plugin.transformIndexHtml("{{en_href}}|{{ru_href}}|{{alt_href}}",
+        { filename: join(root, rel) });
+    assert.equal(links("404.html"), "/404|/ru/|");
+    assert.equal(links("ru/resume.html"), "/|/ru/resume|");
+    assert.equal(links("index.html"), "/|/ru/|/ru/");
+    assert.equal(links("ru/index.html"), "/|/ru/|/");
+});
