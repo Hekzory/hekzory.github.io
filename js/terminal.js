@@ -5,7 +5,7 @@
 // warm this chunk up without starting the terminal.
 import "../css/terminal.css";
 import { pageWeight } from './terminal-du.js';
-import { moscowTime, selectEasterEgg, selectScenario, terminalPath } from './terminal-program.js';
+import { catOutput, moscowTime, selectEasterEgg, selectScenario, terminalPath } from './terminal-program.js';
 
 let SYS;
 let battery;
@@ -755,7 +755,7 @@ class Terminal {
                     const targetPath = terminalPath(this.currentPath, args[0]);
                     const node = this.resolvePathSafe(targetPath);
                     if (node && node.type === 'file') {
-                        return node.content;
+                        return catOutput(node.content, args.slice(1).join(' '));
                     }
                 }
                 return '';

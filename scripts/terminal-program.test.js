@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { moscowTime, selectEasterEgg, selectScenario, terminalPath } from "../js/terminal-program.js";
+import { catOutput, moscowTime, selectEasterEgg, selectScenario, terminalPath } from "../js/terminal-program.js";
 
 test("even a permanent match leaves ordinary terminal programs reachable", () => {
     const eggs = {
@@ -44,4 +44,13 @@ test("Moscow time is independent of the visitor's daylight-saving transitions", 
         if (previousTZ === undefined) delete process.env.TZ;
         else process.env.TZ = previousTZ;
     }
+});
+
+test('cat applies only the known head pipeline and preserves blank lines', () => {
+    const input = 'first\n\nthird\nfourth';
+    assert.equal(catOutput(input, '| head -3'), 'first\n\nthird');
+    assert.equal(catOutput(input, '| head -0'), '');
+    assert.equal(catOutput(input, '| head -9'), input);
+    assert.equal(catOutput(input, ''), input);
+    assert.equal(catOutput(input, '| tail -2'), input);
 });
