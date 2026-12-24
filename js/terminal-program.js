@@ -37,3 +37,8 @@ export function terminalPath(cwd, path) {
 export function moscowTime(date = new Date()) {
     return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Moscow' });
 }
+
+export function catOutput(content, suffix) {
+    const head = /^\| head -(\d+)$/.exec(suffix);
+    return head ? content.split('\n').slice(0, Number(head[1])).join('\n') : content;
+}
