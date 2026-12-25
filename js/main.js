@@ -68,7 +68,7 @@
         const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
         setTimeout(() => {
             updateUptime();
-            setInterval(updateUptime, 86400000);
+            scheduleUptime();
         }, nextMidnight - now);
     })();
 
