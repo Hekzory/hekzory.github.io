@@ -17,9 +17,9 @@ for n in 200 300 400; do
 done
 ```
 
-`public/face.webp` (788×788) is the same master at full size, referenced only by
-the JSON-LD `ImageObject` on the home and resume pages — crawlers fetch it,
-visitors never do.
+`public/face.webp` (788×788) is the full-size avatar used by the
+[profile JSON-LD](../json-ld.js) and as the [Atom feed logo](../vite-plugin-feed.js)
+in both languages. The visible profile photos use the responsive variants above.
 
 ## martianmono.woff2
 
