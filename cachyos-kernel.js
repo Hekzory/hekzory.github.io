@@ -13,6 +13,7 @@ const networkErrors = new Set([
 // The package epoch is pacman metadata. uname -r includes the kernel patch
 // level, the package release and the flavour (e.g. 7.3.6-3-cachyos).
 export async function latestKernelRelease({ wait = delay, warn = console.warn } = {}) {
+    if (process.env.SKIP_CACHYOS === "1") return "linux-cachyos";
     let response;
     for (let attempt = 1; attempt <= 2; attempt++) {
         let failure;
