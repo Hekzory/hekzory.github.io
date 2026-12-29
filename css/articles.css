@@ -155,16 +155,14 @@
     }
 }
 
-.article-card-meta {
+.article-card-meta, .article-meta {
     font-size: 0.85rem;
     color: var(--warning);
 }
 
 .article-card-title {
-    margin: 0;
     font-size: 1.2rem;
     font-weight: bold;
-    color: var(--fg);
     transition: color var(--duration) var(--ease);
 
     & a {
@@ -184,7 +182,6 @@
 }
 
 .article-card-excerpt {
-    margin: 0;
     color: var(--fg-dim);
     font-size: 0.9rem;
     line-height: 1.6;
@@ -237,17 +234,11 @@
 }
 
 .article-title {
-    margin: 0;
     font-size: clamp(1.6rem, 5cqw, 2.2rem);
     line-height: 1.2;
-    color: var(--fg);
 }
 
-.article-meta {
-    margin-top: 10px;
-    font-size: 0.85rem;
-    color: var(--warning);
-}
+.article-meta { margin-top: 10px; }
 
 /* --- Long-form prose --- */
 .article-content {
@@ -330,11 +321,8 @@
         border-radius: 6px;
         padding: 14px 16px;
         line-height: 1.55;
-        /* Long verbatim lines (error strings, paths) wrap to the box instead of
-           forcing a horizontal scrollbar; overflow-wrap breaks unbreakable tokens
-           (long paths/URLs) so nothing spills past the edge. */
+        /* Keep whitespace and inherit overflow-wrap from main for long paths. */
         white-space: pre-wrap;
-        overflow-wrap: anywhere;
 
         &:has(> code) {
             padding: 0;
@@ -407,7 +395,6 @@
         max-width: 72ch;
         font-size: 0.85rem;
         line-height: 1.5;
-        color: var(--fg-dim);
         text-align: center;
     }
 }
@@ -519,7 +506,6 @@
    already be. Quiet, monospace-ish, sits under the title. */
 .article-stamp {
     font-size: 0.8rem;
-    color: var(--fg-dim);
     letter-spacing: 0.03em;
 }
 
@@ -535,36 +521,19 @@
    Accent stripe + tinted glass; an optional inline label leads it in. Tone
    variants reuse the palette so a callout can signal weight without new colors. */
 .article-callout {
-    border-left: 3px solid var(--primary);
+    --callout-color: var(--primary);
+    border-left: 3px solid var(--callout-color);
     background: var(--surface-highlight);
     border-radius: 0 var(--radius) var(--radius) 0;
     padding: 14px 18px;
-    color: var(--fg-dim);
 
-    /* A callout can hold its own <pre>/<code>; keep those readable on the tint. */
-    & > :first-child {
-        margin-top: 0;
-    }
-
-    &.is-key {
-        border-left-color: var(--secondary);
-
-        & .article-callout-label {
-            color: var(--secondary);
-        }
-    }
-
-    &.is-warning {
-        border-left-color: var(--warning);
-
-        & .article-callout-label {
-            color: var(--warning);
-        }
-    }
+    & > :first-child { margin-top: 0; }
+    &.is-key { --callout-color: var(--secondary); }
+    &.is-warning { --callout-color: var(--warning); }
 }
 
 .article-callout-label {
-    color: var(--primary);
+    color: var(--callout-color);
     font-weight: bold;
 }
 

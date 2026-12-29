@@ -6,9 +6,35 @@ web-sized files into `public/`.
 
 ## profile.png
 
-788×788 RGB master for the avatar. The three responsive variants the pages
-actually serve are derived from it, and always from *this* file — never from a
-smaller webp, which compounds compression artifacts:
+788×788 RGB master for the avatar. Generate AVIF and fallback WebP directly
+from this PNG to avoid compounding compression artifacts. The photo inside
+the frame is 106 CSS pixels wide up to 1024px and 186 above that. The AVIF
+widths match the smaller layout at 2× and 3× (212, 318) and the larger one
+at 1× and 2× (186, 372). Keep 400 for higher densities. The encoder settings
+were chosen per width to keep fine hair texture within the WebP byte budget
+for those four target sizes. Other pixel ratios can select a larger file.
+
+To regenerate the AVIF files, use ImageMagick and FFmpeg with libaom.
+
+```sh
+encode_avatar() {
+    n=$1
+    magick assets-src/profile.png -filter Lanczos -resize ${n}x${n} -strip png:- |
+        ffmpeg -v error -y -filter_threads 1 -i pipe:0 -map_metadata -1 \
+            -vf scale=out_color_matrix=bt709:out_range=full:flags=lanczos+accurate_rnd+full_chroma_inp+full_chroma_int:out_h_chr_pos=128:out_v_chr_pos=128 \
+            -pix_fmt yuv420p -color_range pc -color_primaries bt709 -color_trc iec61966-2-1 -colorspace bt709 \
+            -c:v libaom-av1 -still-picture 1 -cpu-used 3 -threads 2 -crf "$2" -tune "$3" public/profile-$n.avif
+}
+
+# Width, CRF, tuning metric
+encode_avatar 186 14 ssim
+encode_avatar 212 10 psnr
+encode_avatar 318 12 ssim
+encode_avatar 372 14 ssim
+encode_avatar 400 20 psnr
+```
+
+To regenerate the WebP files, use ImageMagick and cwebp.
 
 ```sh
 for n in 200 300 400; do
@@ -19,7 +45,7 @@ done
 
 `public/face.webp` (788×788) is the full-size avatar used by the
 [profile JSON-LD](../json-ld.js) and as the [Atom feed logo](../vite-plugin-feed.js)
-in both languages. The visible profile photos use the responsive variants above.
+in both languages.
 
 ## cards.html
 

@@ -26,12 +26,6 @@
     }
 }
 
-/* Resume Header */
-.resume-header {
-    padding: 0;
-    /* Background handled by .tile and .profile-banner */
-}
-
 /* Resume/CV document label under the role on the resume header */
 .resume-doc-label {
     margin: 2px 0 0;
@@ -85,47 +79,20 @@
         width: 18px;
         height: 18px;
     }
-
-    & .conn-label {
-        font-size: 0.8rem;
-    }
 }
 
 /* Resume Grid Major Layout */
-
-/* Left Major Column (Cols 2-9) */
-.resume-major-left {
-    grid-column: 2 / 9;
+.resume-major-left, .resume-major-right {
     display: flex;
     flex-direction: column;
     gap: var(--gap);
 }
 
-/* Right Major Column (Cols 9-12) */
-.resume-major-right {
-    grid-column: 9 / 12;
-    display: flex;
-    flex-direction: column;
-    gap: var(--gap);
-}
-
-@media (max-width: 1024px) {
-
-    .resume-major-left,
-    .resume-major-right {
-        grid-column: 1 / -1;
-    }
-}
-
-/* Section overrides for specific placement */
-.id-2-profile {
-    margin-bottom: 0;
-}
+.resume-major-left { grid-column: 2 / 9; }
+.resume-major-right { grid-column: 9 / 12; }
 
 /* Resume Sections */
 .resume-section {
-    padding: 0;
-    /* Handled by .tile-content */
     margin-bottom: var(--gap);
     /* Skip rendering off-screen sections; the placeholder size keeps the
        scrollbar stable and is remembered after first render (the `auto`). */
@@ -165,7 +132,6 @@
 .experience-item {
     position: relative;
     padding-bottom: 24px;
-    margin-bottom: 0;
 
     &:last-child {
         padding-bottom: 0;
@@ -195,12 +161,15 @@
     margin-bottom: 12px;
 }
 
-.experience-title-row {
+.experience-title-row, .education-header {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
     flex-wrap: wrap;
     gap: 8px;
+}
+
+.experience-title-row {
     margin-bottom: 6px;
 
     @media (max-width: 768px) {
@@ -214,7 +183,10 @@
     font-weight: 600;
 }
 
-.experience-date {
+.experience-date,
+.company-location,
+.education-date,
+.education-location {
     font-size: 0.85rem;
     color: var(--fg-dim);
 }
@@ -241,19 +213,19 @@
     border-radius: 4px;
 }
 
-.company-location {
-    color: var(--fg-dim);
-    font-size: 0.85rem;
-}
-
-.tech-stack {
+.tech-stack,
+.skill-tags,
+.soft-skills-list {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+}
+
+.tech-stack {
     margin-bottom: 4px;
 }
 
-.tech-tag {
+.tech-stack > span {
     font-size: 0.75rem;
     padding: 3px 10px;
     background: color-mix(in srgb, var(--accent) 10%, transparent);
@@ -265,8 +237,6 @@
 
 .experience-details {
     list-style: none;
-    padding: 0;
-    margin: 0;
 
     & li {
         position: relative;
@@ -293,24 +263,12 @@
     border-left: 3px solid var(--primary);
 }
 
-.education-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 8px;
-}
+.education-header { margin-bottom: 8px; }
 
 .education-degree {
     font-size: 1rem;
     color: var(--fg);
     font-weight: 600;
-}
-
-.education-date {
-    font-size: 0.85rem;
-    color: var(--fg-dim);
 }
 
 .education-school {
@@ -325,23 +283,21 @@
     margin-bottom: 4px;
 }
 
-.education-location {
-    color: var(--fg-dim);
-    font-size: 0.85rem;
-}
-
 /* Skills */
-.skills-grid {
+.skills-grid, .language-list {
     display: flex;
     flex-direction: column;
     gap: 16px;
 }
 
-.skill-category {
+.skill-category, .language-item {
     padding: 12px 16px;
     background: color-mix(in srgb, var(--surface) 30%, transparent);
     border-radius: 8px;
     border: 1px solid color-mix(in srgb, var(--border) 30%, transparent);
+}
+
+.skill-category {
     transition: border-color 0.2s;
 
     &:hover {
@@ -358,13 +314,7 @@
     font-weight: 500;
 }
 
-.skill-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.skill-tag {
+.skill-tags > span {
     font-size: 0.8rem;
     padding: 4px 10px;
     background: color-mix(in srgb, var(--primary) 10%, transparent);
@@ -377,31 +327,14 @@
         background: color-mix(in srgb, var(--primary) 20%, transparent);
         border-color: var(--primary);
     }
-
-    &.primary {
-        background: color-mix(in srgb, var(--primary) 25%, transparent);
-        color: var(--primary);
-        font-weight: 600;
-        border-color: var(--primary);
-    }
 }
 
 /* Languages */
-.language-list {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
 .language-item {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    padding: 12px 16px;
-    background: color-mix(in srgb, var(--surface) 30%, transparent);
-    border-radius: 8px;
-    border: 1px solid color-mix(in srgb, var(--border) 30%, transparent);
 }
 
 .language-name {
@@ -428,13 +361,11 @@
 
 /* Soft Skills */
 .soft-skills-list {
-    display: flex;
-    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 12px;
 }
 
-.soft-skill-tag {
+.soft-skills-list > span {
     font-size: 0.85rem;
     padding: 6px 14px;
     background: color-mix(in srgb, var(--secondary) 10%, transparent);
@@ -665,37 +596,28 @@
     .tech-stack,
     .skill-tags,
     .soft-skills-list {
-        display: flex;
-        flex-wrap: wrap;
         gap: 0 1ch;
         margin: 0;
+
+        & > span {
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: none;
+            color: inherit;
+            font-size: inherit;
+            font-weight: normal;
+
+            &:not(:last-child)::after {
+                content: ",";
+            }
+        }
     }
 
     .tech-stack {
         color: var(--fg-dim);
-    }
 
-    .tech-tag,
-    .skill-tag,
-    .soft-skill-tag {
-        display: inline;
-        padding: 0;
-        border: 0;
-        border-radius: 0;
-        background: none;
-        font-size: inherit;
-        font-weight: normal;
-    }
-
-    .tech-tag {
-        color: var(--fg-dim);
-        font-size: 8pt;
-    }
-
-    .tech-tag:not(:last-child)::after,
-    .skill-tag:not(:last-child)::after,
-    .soft-skill-tag:not(:last-child)::after {
-        content: ",";
+        & > span { font-size: 8pt; }
     }
 
     .experience-details li {
@@ -770,10 +692,6 @@
         font-size: 8.4pt;
     }
 
-    .skill-tag {
-        color: var(--fg);
-    }
-
     /* --- Languages / soft skills --- */
     .language-list {
         gap: 0.4mm;
@@ -812,10 +730,6 @@
     .soft-skills-list {
         margin-bottom: 0.6mm;
         font-size: 8.4pt;
-    }
-
-    .soft-skill-tag {
-        color: var(--fg);
     }
 
     .soft-skill-note {

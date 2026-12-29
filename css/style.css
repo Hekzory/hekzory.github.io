@@ -184,10 +184,10 @@ main {
    Chrome can't resolve paint servers (the #i-logo gradient) from a
    display:none subtree. */
 .d-n-d {
-    position: absolute !important;
-    width: 0 !important;
-    height: 0 !important;
-    overflow: hidden !important;
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
 }
 
 /* Utility: content that only makes sense on paper (see the print block at the
@@ -376,7 +376,6 @@ li {
     display: flex;
     align-items: center;
     list-style: none;
-    gap: 0;
     min-width: 0;
 
     /* One line, always: the bar is 36px tall. Only the leaf crumb (the one
@@ -496,7 +495,7 @@ li {
         color: var(--fg);
     }
 
-    &.active {
+    &[aria-current] {
         background: var(--primary);
         color: var(--bg);
         font-weight: bold;
@@ -613,7 +612,6 @@ html:has(.lang-banner) {
         display: flex;
         flex-direction: column;
         overflow-y: auto;
-        height: auto;
         padding-bottom: 80px;
         /* Space for terminal toggle */
         padding-top: var(--gap);
@@ -655,8 +653,6 @@ html:has(.lang-banner) {
     }
 
     @media (max-width: 1024px) {
-        min-height: auto;
-        height: auto;
         overflow: visible;
         /* Let content expand the tile */
         flex-shrink: 0;
@@ -683,7 +679,6 @@ html:has(.lang-banner) {
     flex: 1;
     font-weight: bold;
     font-size: inherit;
-    margin: 0;
 }
 
 .tile-content {
@@ -695,7 +690,6 @@ html:has(.lang-banner) {
     @media (max-width: 1024px) {
         overflow: visible;
         /* Disable internal scroll on mobile */
-        height: auto;
     }
 }
 
@@ -705,10 +699,6 @@ html:has(.lang-banner) {
 .profile-tile {
     grid-column: 5 / 9;
     grid-row: 1 / 6;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0;
     overflow: hidden;
     min-height: 380px;
 
@@ -751,7 +741,6 @@ html:has(.lang-banner) {
     flex-direction: column;
     align-items: center;
     text-align: center;
-    position: relative;
     z-index: 2;
 
     @media (max-width: 1024px) {
@@ -982,6 +971,7 @@ mark {
 }
 
 .connection-item {
+    --brand-color: var(--primary);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1022,63 +1012,28 @@ mark {
         }
     }
 
+    /* Unbranded links on the 404 page keep a softer glow. */
+    &[data-brand="telegram"],
+    &[data-brand="steam"] { --brand-color: var(--accent); }
+    &[data-brand="github"],
+    &[data-brand="discord"] { --brand-color: var(--secondary); }
+    &[data-brand="yandex"] { --brand-color: var(--error); }
+    &[data-brand="email"] { --brand-color: var(--success); }
+    &[data-brand] { --brand-glow: 25%; }
+
     &:hover {
         background: color-mix(in srgb, var(--border) 70%, transparent);
-        border-color: var(--primary);
-        box-shadow: 0 6px 20px color-mix(in srgb, var(--primary) 15%, transparent);
+        border-color: var(--brand-color);
+        box-shadow: 0 6px 20px color-mix(in srgb, var(--brand-color) var(--brand-glow, 15%), transparent);
 
         & .conn-icon {
-            fill: var(--primary);
-            filter: drop-shadow(0 0 8px var(--primary));
+            fill: var(--brand-color);
+            filter: drop-shadow(0 0 8px var(--brand-color));
 
-            @media (forced-colors: active) {
-                filter: none;
-            }
+            @media (forced-colors: active) { filter: none; }
         }
 
-        & .conn-label {
-            color: var(--fg);
-        }
-    }
-
-    /* Brand-specific hover colors, all from the Tokyo Night palette. */
-    &[data-brand="telegram"]:hover {
-        --brand-color: var(--accent);
-    }
-
-    &[data-brand="github"]:hover {
-        --brand-color: var(--secondary);
-    }
-
-    &[data-brand="vk"]:hover {
-        --brand-color: var(--primary);
-    }
-
-    &[data-brand="steam"]:hover {
-        --brand-color: var(--accent);
-    }
-
-    &[data-brand="discord"]:hover {
-        --brand-color: var(--secondary);
-    }
-
-    &[data-brand="yandex"]:hover {
-        --brand-color: var(--error);
-    }
-
-    &[data-brand="email"]:hover {
-        --brand-color: var(--success);
-    }
-
-    /* Apply brand color to border and icon */
-    &[data-brand]:hover {
-        border-color: var(--brand-color, var(--primary));
-        box-shadow: 0 6px 20px color-mix(in srgb, var(--brand-color, var(--primary)) 25%, transparent);
-
-        & .conn-icon {
-            fill: var(--brand-color, var(--primary));
-            filter: drop-shadow(0 0 8px var(--brand-color, var(--primary)));
-        }
+        & .conn-label { color: var(--fg); }
     }
 }
 
@@ -1146,7 +1101,6 @@ mark {
 }
 
 .whoami-bio {
-    margin: 0;
     color: var(--fg-dim);
     line-height: 1.7;
     font-size: 0.95rem;
@@ -1161,7 +1115,6 @@ mark {
     appearance: none;
     width: 100%;
     min-height: 80px;
-    display: flex;
     align-items: center;
     justify-content: center;
     gap: 12px;
@@ -1176,7 +1129,6 @@ mark {
         background: var(--surface-highlight);
         color: var(--primary);
         border-color: var(--primary);
-        border-style: solid;
     }
 
     & .icon {
@@ -1459,17 +1411,7 @@ mark {
 }
 
 @keyframes clock-pulse {
-    0% {
-        transform: scale(1);
-    }
-
-    50% {
-        transform: scale(1.2);
-    }
-
-    100% {
-        transform: scale(1);
-    }
+    50% { transform: scale(1.2); }
 }
 
 /* --- Print ---

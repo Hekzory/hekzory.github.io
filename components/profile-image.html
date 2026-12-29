@@ -1,5 +1,10 @@
-<img src="/profile-400.webp"
-    srcset="/profile-200.webp 200w, /profile-300.webp 300w, /profile-400.webp 400w"
-    sizes="(max-width: 1024px) 110px, 190px"
-    fetchpriority="high" alt="{{t.person.name}}" class="{=$class}"
-    width="200" height="200" loading="eager" />
+<picture>
+    <source type="image/avif"
+        srcset="/profile-186.avif 186w, /profile-212.avif 212w, /profile-318.avif 318w, /profile-372.avif 372w, /profile-400.avif 400w"
+        sizes="(max-width: 1024px) 106px, 186px" />
+    <img src="/profile-400.webp"
+        srcset="/profile-200.webp 200w, /profile-300.webp 300w, /profile-400.webp 400w"
+        sizes="(max-width: 1024px) 106px, 186px"
+        fetchpriority="high" alt="{{t.person.name}}" class="{=$class}"
+        width="200" height="200" loading="eager" />
+</picture>

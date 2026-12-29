@@ -32,11 +32,13 @@ test("du flags unavailable measurements without guessing cache hits or echoing U
     const entries = [
         entry("/js/terminal.js", 256),
         entry("/css/terminal.css", 0, { decodedBodySize: 0, transferSize: 0 }),
+        entry("/profile-318.avif", 512),
         entry("/hidden?private", undefined),
     ];
     const output = pageWeight({ getEntriesByType: t => t === "resource" ? entries : [] }, origin);
     assert.match(output, /terminal  256 B \(1 zero or unavailable\)/);
-    assert.match(output, /total  256 B \(2 zero or unavailable\)/);
+    assert.match(output, /photo  512 B/);
+    assert.match(output, /total  768 B \(2 zero or unavailable\)/);
     assert.match(output, /of which cached  0 B$/);
     assert.doesNotMatch(output, /hidden|private/);
 });
