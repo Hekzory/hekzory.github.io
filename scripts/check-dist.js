@@ -4,6 +4,7 @@
 // What it verifies, per built page:
 //   - <html lang>, <title>, <link rel="canonical"> are present;
 //   - the View Transition rule matches its CSP hash and the render target exists;
+//   - each article header and title has a unique transition partner in its list;
 //   - every <script type="application/ld+json"> and type="speculationrules"
 //     block is valid JSON (a broken one silently disables structured data);
 //   - every same-site href/src, including relative URLs and fragments, resolves
@@ -19,6 +20,8 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import path from "node:path";
+import { localeOf } from "../i18n-paths.js";
+import { postSlug } from "../post-data.js";
 import { checkPageLinks, linkChecker, pageIds } from "./check-links.js";
 import { checkXml } from "./check-xml.js";
 
@@ -158,6 +161,15 @@ const built = new Set(files.map((file) => path.relative(DIST, file).split(path.s
 const pages = [...built].filter((rel) => rel.endsWith(".html"));
 const documents = new Map(pages.map((rel) => [rel, readFileSync(path.join(DIST, rel), "utf8")]));
 const ids = new Map(pages.map((rel) => [rel, pageIds(documents.get(rel), rel, problems)]));
+const transitions = new Map();
+for (const [rel, html] of documents) {
+    const names = new Map();
+    for (const [, tag, name] of html.matchAll(/<(\w+)\b[^>]*\sdata-vt="([^"]+)"[^>]*>/g)) {
+        if (names.has(name)) problems.push(`${rel}: duplicate view-transition-name "${name}"`);
+        names.set(name, tag);
+    }
+    transitions.set(rel, names);
+}
 const checkUrl = linkChecker(built, ids, problems);
 for (const [rel, html] of documents) {
     checkPageLinks(html, rel, documents, checkUrl, problems);
@@ -196,6 +208,17 @@ for (const [rel, html] of documents) {
 
     const renderTarget = html.match(/<link rel="expect" blocking="render" href="#([^"]+)">/)?.[1];
     if (!ids.get(rel).has(renderTarget)) problems.push(`${rel}: missing render-blocking link or its target`);
+
+    const slug = postSlug(rel);
+    if (slug) {
+        const list = transitions.get(path.posix.join(path.posix.dirname(rel), "index.html"));
+        for (const [prefix, from, to] of [["card", "li", "header"], ["title", "h2", "h1"]]) {
+            const name = `${prefix}-${localeOf(rel)}-${slug}`;
+            if (list?.get(name) !== from || transitions.get(rel).get(name) !== to) {
+                problems.push(`${rel}: missing ${from} ↔ ${to} transition pair "${name}"`);
+            }
+        }
+    }
 }
 
 const manifest = "site.webmanifest";

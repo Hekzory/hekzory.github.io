@@ -219,11 +219,11 @@ export function indexCards(posts, locale, base) {
             const d = postLocaleData(rec, locale);
             const titleId = `post-title-${rec.slug}`;
             return (
-                `<li class="tile article-card">` +
+                `<li class="tile article-card" data-vt="card-${locale}-${rec.slug}">` +
                 `<span class="article-card-meta"><time datetime="${esc(rec.datePublished)}">${esc(
                     displayDate(rec.datePublished, locale)
                 )}</time></span>` +
-                `<h2 class="article-card-title" id="${titleId}">` +
+                `<h2 class="article-card-title" id="${titleId}" data-vt="title-${locale}-${rec.slug}">` +
                 `<a href="${base}/articles/${rec.slug}" aria-labelledby="${titleId}">${esc(d.title)}</a></h2>` +
                 `<p class="article-card-excerpt">${esc(d.excerpt)}</p></li>`
             );

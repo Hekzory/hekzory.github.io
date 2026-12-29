@@ -571,7 +571,8 @@ html:has(.lang-banner) {
     }
 }
 
-.lang-banner-dismiss {
+.lang-banner-dismiss,
+.close-btn {
     flex-shrink: 0;
     min-width: 40px;
     min-height: 40px;
@@ -1214,13 +1215,71 @@ mark {
     }
 }
 
-/* --- Clipboard Dialog --- */
+/* --- Contact copy feedback --- */
+#clipboard-status {
+    position: fixed;
+    clip-path: inset(50%);
+}
+
+.copy-notice {
+    position: fixed;
+    inset: max(12px, env(safe-area-inset-top)) 0 auto;
+    margin: 0 auto;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    z-index: 1010;
+    padding: 10px 14px;
+    border: 1px solid color-mix(in srgb, var(--success) 68%, var(--bg));
+    border-radius: var(--radius);
+    background: var(--bg-dark);
+    box-shadow: var(--shadow);
+    color: var(--fg);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    user-select: none;
+
+    &:empty { display: none; }
+
+    &::before {
+        content: "✓";
+        color: var(--success);
+        margin-right: 8px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        animation: page-in 0.15s ease-out;
+    }
+}
+
+/* Span the viewport so the notice stays inside it even for edge contacts.
+   Without CSS anchors it stays centred near the top of the window. */
+@supports (position-area: top span-all) and (justify-self: anchor-center) {
+    .copy-source { anchor-name: --contact; }
+
+    .copy-notice {
+        inset: auto;
+        margin: 10px 12px;
+        position-anchor: --contact;
+        position-visibility: anchors-visible;
+        position-area: top span-all;
+        position-try-fallbacks: flip-block;
+        justify-self: anchor-center;
+    }
+
+    /* Leave the bottom of the viewport free for the language suggestion. */
+    body:has(.copy-source[data-brand="email"]):not(:has(.lang-banner)) .copy-notice {
+        position-area: bottom span-all;
+    }
+}
+
+/* Only manual copy needs a modal, with a persistent, selectable value. */
 html:has(.clipboard[open]) {
     overflow: hidden;
 }
 
 .clipboard {
-    /* The dialog itself bounds the card so closedby="any" sees the backdrop. */
     width: min(400px, 90vw);
     max-height: calc(100dvh - 1rem);
     overflow: auto;
@@ -1230,7 +1289,8 @@ html:has(.clipboard[open]) {
     color: var(--fg);
     border: 1px solid var(--primary);
     border-radius: var(--radius);
-    box-shadow: 0 0 40px color-mix(in srgb, var(--primary) 20%, transparent);
+    box-shadow: var(--shadow);
+    overflow-wrap: anywhere;
 
     &::backdrop {
         background: rgb(0 0 0 / 60%);
@@ -1238,69 +1298,20 @@ html:has(.clipboard[open]) {
         backdrop-filter: blur(4px);
     }
 
-    @media (prefers-reduced-motion: no-preference) {
-        opacity: 0;
-        transform: scale(0.95);
-        transition: opacity 0.2s, transform 0.2s, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
-
-        &[open] {
-            opacity: 1;
-            transform: none;
-
-            @starting-style {
-                opacity: 0;
-                transform: scale(0.95);
-            }
-        }
+    & .tile-header {
+        padding: 4px 8px 4px 16px;
+        color: var(--primary);
     }
 }
 
-.dialog-header {
-    background: var(--surface-highlight);
-    padding: 4px 8px 4px 16px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    overflow-wrap: anywhere;
-}
-
-.dialog-title {
-    color: var(--primary);
-    font-weight: bold;
-}
-
-.close-btn {
-    min-width: 40px;
-    min-height: 40px;
-    background: none;
-    border: none;
-    color: var(--fg-dim);
-    font-size: 1.5rem;
-    cursor: pointer;
-    line-height: 1;
-
-    &:hover {
-        color: var(--error);
-    }
-}
-
-.dialog-body {
-    padding: 24px;
-    text-align: center;
-}
-
-.code-block {
+#clipboard-content {
     background: var(--bg-dark);
     padding: 12px;
     border-radius: 4px;
     border: 1px dashed var(--border);
-    margin-top: 12px;
+    margin: 20px;
+    text-align: center;
     color: var(--success);
-    /* The body font is already monospace; a bare `monospace` here would swap
-       in a different system face for the one line that should match. */
-    font-family: inherit;
-    word-break: break-all;
 }
 
 /* One short sweep limits main-thread repaints. Moving the repeating 200%
@@ -1455,6 +1466,7 @@ html:has(.clipboard[open]) {
     .terminal-tile,
     .terminal-toggle-tile,
     .clipboard,
+    .copy-notice,
     .profile-banner {
         display: none !important;
     }

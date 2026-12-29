@@ -1,11 +1,10 @@
+<div id="clipboard-status" role="status"></div>
+<div class="copy-notice" popover="manual" aria-hidden="true"></div>
 <dialog id="clipboard-dialog" class="clipboard" closedby="any" aria-labelledby="clipboard-title"
-    aria-describedby="clipboard-status clipboard-content">
-    <form method="dialog" class="dialog-header">
-        <span id="clipboard-title" class="dialog-title">{{t.ui.clipboard_title}}</span>
+    aria-describedby="clipboard-content">
+    <form method="dialog" class="tile-header">
+        <span id="clipboard-title" class="tile-title">{{t.ui.clipboard_manual}}</span>
         <button class="close-btn" aria-label="{{t.ui.close}}">×</button>
     </form>
-    <div class="dialog-body">
-        <p id="clipboard-status" data-copied="{{t.ui.clipboard_copied}}" data-manual="{{t.ui.clipboard_manual}}"></p>
-        <div id="clipboard-content" class="code-block" tabindex="-1"></div>
-    </div>
+    <div id="clipboard-content" tabindex="-1" autofocus></div>
 </dialog>

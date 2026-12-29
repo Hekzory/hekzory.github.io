@@ -64,14 +64,21 @@
         uptimeEl.parentElement.hidden = false;
     }
 
-    // --- Clipboard Dialog ---
-    class ClipboardDialog {
+    // --- Contact copy feedback ---
+    class ContactClipboard {
+        request = 0;
+
         constructor() {
             this.$dialog = $('#clipboard-dialog');
             if (!this.$dialog) return;
 
             this.$content = document.getElementById('clipboard-content');
             this.$status = document.getElementById('clipboard-status');
+            this.$notice = $('.copy-notice');
+            window.addEventListener('pagehide', () => {
+                this.request++;
+                this.hideNotice();
+            });
             this.setupEvents();
         }
 
@@ -94,7 +101,7 @@
             }
             // Until this module runs, mailto links and selectable text work on their own.
             for (const btn of document.querySelectorAll('.contact-btn')) {
-                const { content, copyLabel } = btn.dataset;
+                const { copyLabel } = btn.dataset;
                 if (copyLabel) {
                     // Mail links now act as copy buttons. Enter already activates
                     // a link, but Space would otherwise just scroll the page.
@@ -110,36 +117,48 @@
                 btn.addEventListener('click', (e) => {
                     if (btn.href && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) return;
                     e.preventDefault();
-                    this.copyToClipboard(content);
+                    this.copyToClipboard(btn);
                 });
                 btn.hidden = false;
             }
             for (const fallback of document.querySelectorAll('.contact-fallback')) fallback.remove();
         }
 
-        async copyToClipboard(text) {
-            const { copied, manual } = this.$status.dataset;
+        hideNotice() {
+            if (!this.source) return;
+            clearTimeout(this.timer);
+            this.$notice.hidePopover?.();
+            this.$notice.textContent = this.$status.textContent = '';
+            this.source.classList.remove('copy-source');
+            this.source = null;
+        }
+
+        async copyToClipboard(btn) {
+            const { content, copied } = btn.dataset;
+            const request = ++this.request;
+            this.hideNotice();
             try {
-                await navigator.clipboard.writeText(text);
+                await navigator.clipboard.writeText(content);
             } catch {
-                this.open(text, manual);
-                this.$content.focus();
+                // An older permission prompt must not take focus after a later click.
+                if (request !== this.request) return;
+                this.$content.textContent = content;
+                this.$dialog.showModal();
                 window.getSelection()?.selectAllChildren(this.$content);
                 return;
             }
-            this.open(text, copied);
-        }
+            if (request !== this.request) return;
 
-        open(text, status) {
-            this.$status.textContent = status;
-            this.$content.textContent = text;
-            if (!this.$dialog.open) {
-                this.$dialog.showModal();
-            }
+            // Keep the live region mounted even when the visual popover is closed.
+            this.source = btn;
+            btn.classList.add('copy-source');
+            this.$status.textContent = this.$notice.textContent = copied;
+            this.$notice.showPopover?.();
+            this.timer = setTimeout(() => this.hideNotice(), 2350);
         }
     }
 
-    new ClipboardDialog();
+    new ContactClipboard();
 
     // --- Language preference: persist switcher choice + suggest a better match ---
     // Remember an explicit choice and, on a first visit whose browser language

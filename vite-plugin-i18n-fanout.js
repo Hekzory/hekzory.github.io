@@ -110,6 +110,7 @@ export default function i18nFanoutPlugin(site) {
                 // record string ever reaches a sink through raw substitution.
                 const ht = postHtmlTokens(post, locale);
                 data.title = ht.title;
+                data.post_slug = post.slug;
                 data.date = ht.date;
                 data.published = ht.published;
                 const modified = pageLastMod(root, rel, site);

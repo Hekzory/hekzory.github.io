@@ -16,9 +16,9 @@
         "copy_email": "Email — скопировать адрес",
         "copy_yandex": "Yandex — скопировать адрес почты",
         "copy_discord": "Discord — скопировать имя пользователя",
-        "clipboard_title": "Буфер обмена",
-        "clipboard_copied": "Скопировано в буфер:",
-        "clipboard_manual": "Скопируйте вручную:",
+        "copied_address": "Адрес скопирован",
+        "copied_username": "Логин скопирован",
+        "clipboard_manual": "Скопируйте вручную",
         "close": "Закрыть"
     },
     "home": {
