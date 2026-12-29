@@ -4,8 +4,9 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:
 import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { lastmodCachePlugin, pageLastMod } from "../page-lastmod.js";
 
-test("blog dates follow the card and the article in each locale, including removals and merges", async (t) => {
+function repository(t) {
     const cwd = process.cwd();
     const root = mkdtempSync(join(tmpdir(), "lastmod-"));
     t.after(() => {
@@ -25,13 +26,110 @@ test("blog dates follow the card and the article in each locale, including remov
             GIT_AUTHOR_DATE: date(), GIT_COMMITTER_DATE: date(),
         },
     });
+    const advanceDay = () => day++;
     function commit() {
         git("add", "--all");
         git("commit", "-m", `Изменение ${day}`);
-        return day++;
+        return advanceDay();
     }
-    const meta = { siteName: "A", locales: { ru: { siteName: "Б" } } };
     const json = (file, value) => writeFileSync(file, JSON.stringify(value));
+    git("init", "--quiet", "--initial-branch=main");
+    mkdirSync("i18n");
+    return { root, git, json, commit, advanceDay };
+}
+
+test("a watch build resets all caches, dev calls always see the latest commit", (t) => {
+    const { root, json, commit } = repository(t);
+    const site = { root };
+    const dev = { root };
+    const plugin = lastmodCachePlugin(site);
+    assert.equal(plugin.apply, "build");
+    mkdirSync("ru");
+    writeFileSync("ru/index.html", "{{t.home.role}}");
+    json("i18n/ru.json", { home: { role: "Разработчик" } });
+    const initial = commit();
+    const day = (options) => Number(pageLastMod(root, "ru/index.html", options).slice(8, 10));
+    plugin.buildStart();
+    assert.equal(day(site), initial);
+    assert.equal(day(dev), initial);
+    json("i18n/ru.json", { home: { role: "Инженер" } });
+    const updated = commit();
+    assert.equal(day(site), initial);
+    assert.equal(day(dev), updated);
+    // A second plugin can read the page date without traversing HTML again.
+    renameSync("ru/index.html", "ru/parked.html");
+    assert.equal(pageLastMod(root, "ru\\index.html", site), pageLastMod(root, "ru/index.html", site));
+    renameSync("ru/parked.html", "ru/index.html");
+    plugin.buildStart();
+    assert.equal(day(site), updated);
+});
+
+test("JSON history keeps deleted and invalid revisions, localized fields and profile changes", (t) => {
+    const { root, json, commit } = repository(t);
+    mkdirSync("ru");
+    mkdirSync("components");
+    for (const file of ["ru/index.html", "ru/resume.html"]) {
+        writeFileSync(file, '<load src="components/head-common.html" /><load src="components/profile-image.html" />');
+    }
+    writeFileSync("components/head-common.html", "<title>Site</title>");
+    writeFileSync("components/profile-image.html", "<img>");
+    const profile = { contacts: { email: { icon: "ml", label: "Почта" } }, skills: { languages: ["Go"] } };
+    const dict = { home: { role: "Инженер" }, resume: { cat: { languages: "Языки" } } };
+    const save = () => json("i18n/ru.json", dict);
+    json("profile-data.json", profile);
+    save();
+    const initial = commit();
+    const site = { root };
+    const plugin = lastmodCachePlugin(site);
+    function check(home, resume = home) {
+        plugin.buildStart();
+        const dates = ["ru/index.html", "ru/resume.html"].map((file) => pageLastMod(root, file, site));
+        assert.deepEqual(dates.map((d) => Number(d.slice(8, 10))), [home, resume]);
+    }
+    writeFileSync("components/head-common.html", "<title>Название</title>");
+    writeFileSync("components/profile-image.html", "<img alt='Фото'>");
+    dict.other = "Не меняет дату";
+    save();
+    commit();
+    check(initial);
+    rmSync("i18n/ru.json");
+    commit();
+    save();
+    check(commit());
+    writeFileSync("i18n/ru.json", "{");
+    commit();
+    save();
+    const restored = commit();
+    dict.other = "Другое значение";
+    save();
+    commit();
+    check(restored);
+    dict.resume.cat.languages = "Языки программирования";
+    save();
+    const skillsLabel = commit();
+    dict.ui = { copy_discord: "Скопировать Discord" };
+    save();
+    check(commit(), skillsLabel);
+    profile.contacts.telegram = { icon: "tg", url: "https://t.me/example" };
+    json("profile-data.json", profile);
+    const telegram = commit();
+    check(telegram);
+    profile.contacts.discord = { icon: "ds", username: "example" };
+    json("profile-data.json", profile);
+    check(commit(), telegram);
+    profile.contacts.orcid = { url: "https://orcid.org/example" };
+    json("profile-data.json", profile);
+    check(commit());
+    profile.skills.languages.push("Python");
+    json("profile-data.json", profile);
+    check(commit());
+});
+
+test("blog dates follow the card and the article in each locale, including removals and merges", (t) => {
+    const { root, git, json, commit, advanceDay } = repository(t);
+    const meta = { siteName: "A", locales: { ru: { siteName: "Б" } } };
+    const site = { root, meta };
+    const plugin = lastmodCachePlugin(site);
     const post = {
         datePublished: "2026-02-01T00:00:00Z",
         en: { title: "Test", description: "Testing", excerpt: "Intro" },
@@ -40,16 +138,13 @@ test("blog dates follow the card and the article in each locale, including remov
     };
     const save = () => json("articles/test.post.json", post);
     const paths = ["articles/index.html", "ru/articles/index.html", "articles/test.html", "ru/articles/test.html"];
-    async function check(...expectedDays) {
-        // Each import is a fresh build with independent Git caches.
-        const { pageLastMod } = await import(`../page-lastmod.js?day=${day}`);
-        const actual = paths.map((file) => pageLastMod(root, file, { meta }));
+    function check(...expectedDays) {
+        plugin.buildStart();
+        const actual = paths.map((file) => pageLastMod(root, file, site));
         assert.deepEqual(actual.map((timestamp) => Number(timestamp.slice(8, 10))), expectedDays);
     }
 
-    git("init", "--quiet", "--initial-branch=main");
     mkdirSync("templates");
-    mkdirSync("i18n");
     json("meta.json", meta);
     json("i18n/en.json", { art: { title: "Blog" } });
     writeFileSync("templates/list.html", "{{t.art.title}}");
@@ -65,7 +160,7 @@ test("blog dates follow the card and the article in each locale, including remov
     post.ru.excerpt = "Новый анонс";
     save();
     const excerpt = commit();
-    await check(start, excerpt, start, start);
+    check(start, excerpt, start, start);
 
     writeFileSync("ru/articles/content/test.html", "<p>Текст</p>{{article_figure}}");
     const body = commit();
@@ -76,7 +171,7 @@ test("blog dates follow the card and the article in each locale, including remov
     json("meta.json", meta);
     json("i18n/en.json", { art: { title: "Blog" }, person: { name: "A" }, nav: { about: "Me" } });
     const metadata = commit();
-    await check(metadata, excerpt, start, body);
+    check(metadata, excerpt, start, body);
 
     post.image.alt.ru = "Новое фото";
     save();
@@ -84,11 +179,11 @@ test("blog dates follow the card and the article in each locale, including remov
     post.en.description = "New description";
     save();
     const description = commit();
-    await check(metadata, excerpt, description, alt);
+    check(metadata, excerpt, description, alt);
     post.datePublished = "2026-02-02T00:00:00Z";
     save();
     const shared = commit();
-    await check(shared, shared, shared, shared);
+    check(shared, shared, shared, shared);
 
     git("switch", "--quiet", "-c", "translation");
     post.ru.title = "Перевод";
@@ -96,17 +191,17 @@ test("blog dates follow the card and the article in each locale, including remov
     commit();
     git("switch", "--quiet", "main");
     git("merge", "--no-ff", "-m", "Добавить перевод", "translation");
-    const merge = day++;
-    await check(shared, merge, shared, merge);
+    const merge = advanceDay();
+    check(shared, merge, shared, merge);
 
     json("articles/extra.post.json", { en: post.en });
     commit();
     renameSync("articles/extra.post.json", "articles/renamed.post.json");
     const renamed = commit();
-    await check(renamed, merge, shared, merge);
+    check(renamed, merge, shared, merge);
     rmSync("articles/renamed.post.json");
     const deleted = commit();
-    await check(deleted, merge, shared, merge);
+    check(deleted, merge, shared, merge);
 
     const translation = post.ru;
     delete post.ru;
@@ -115,11 +210,10 @@ test("blog dates follow the card and the article in each locale, including remov
     post.ru = translation;
     save();
     const restored = commit();
-    await check(deleted, restored, restored, restored);
+    check(deleted, restored, restored, restored);
 
     git("clone", "--quiet", "--depth=1", "--no-local", ".", "shallow");
     process.chdir("shallow");
-    const { pageLastMod } = await import("../page-lastmod.js?shallow");
     const buildTime = "2026-04-01T10:00:00Z";
     for (const file of paths) {
         assert.equal(pageLastMod(process.cwd(), file, { meta, buildTime }), buildTime);

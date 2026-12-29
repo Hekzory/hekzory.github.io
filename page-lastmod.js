@@ -1,6 +1,5 @@
 // Git-based "content last changed" date for a single build entry. Shared by
-// vite-plugin-sitemap.js (<lastmod>) and the build's {{modified}} token / the
-// meta plugin's article:modified_time, so all three can never disagree.
+// the sitemap, Atom feeds, JSON-LD and article:modified_time.
 //
 // <lastmod>/dateModified should mark when a page's CONTENT last changed (Google
 // only trusts it when verifiably accurate), so we derive it per page from that
@@ -10,13 +9,13 @@
 //     the HTML files that actually compose it, tracked at git file granularity;
 //   - the i18n leaf keys it references (scanned from that expanded graph): the
 //     monolithic dict is shared, so we walk its history per-key, not per-file;
-//   - the meta.json title/description/type it renders: same per-key treatment.
+//   - rendered fields in meta.json and profile-data.json: same per-key treatment.
 // Whichever changed most recently wins. CSS/JS (<link>/<script> refs) and the
 // shared chrome on every page (nav/icons/speculation, and for posts the page
 // template itself) are presentation, not page content, so they're kept out of
 // the date — CSS/JS by construction, chrome via CHROME_FILES below. Falls back
 // to a caller-supplied build time when git can't answer honestly (no repo,
-// shallow clone, uncommitted/untracked files).
+// shallow clone or no usable history).
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -24,72 +23,104 @@ import { execFileSync } from "node:child_process";
 import { LOCALES, localeOf } from "./i18n-paths.js";
 import { pageKey, pick } from "./meta-resolve.js";
 import { postSlug, postLocaleData } from "./post-data.js";
+import { resumeContacts } from "./profile-data.js";
 import { expandLoads } from "./vite-plugin-html-inject.js";
 
 const maxBuffer = 64 * 1024 * 1024;
-function git(args) {
-    return execFileSync("git", args, { encoding: "utf-8", maxBuffer }).trim();
+function git(root, args) {
+    return execFileSync("git", args, { cwd: root, encoding: "utf-8", maxBuffer }).trim();
 }
 
-// A shallow clone (or no repo) can't give honest history; cache the verdict.
-let shallow = null;
-function gitUnusable() {
-    if (shallow === null) {
-        try {
-            shallow = git(["rev-parse", "--is-shallow-repository"]) === "true";
-        } catch {
-            shallow = true;
-        }
+// Cache both derived page dates and their Git inputs for one build only.
+// Vite fires buildStart again on every watch rebuild. During dev the server
+// keeps the same site object across edits, so never attach a cache there.
+function createCache(root) {
+    let shallow;
+    try {
+        shallow = git(root, ["rev-parse", "--is-shallow-repository"]) === "true";
+    } catch {
+        shallow = true;
     }
-    return shallow;
+    return { root, shallow, pages: new Map(), files: new Map(), histories: new Map() };
 }
 
-// Newest committer date (%cI = strict ISO 8601, valid <lastmod> as-is) touching
-// a single tracked path. null for untracked/uncommitted files. Cached per path.
-const fileDateCache = new Map();
-function fileLastMod(file) {
-    if (fileDateCache.has(file)) return fileDateCache.get(file);
+export function lastmodCachePlugin(site) {
+    return {
+        name: "lastmod-cache",
+        apply: "build",
+        buildStart() {
+            site.lastmodCache = createCache(site.root);
+        },
+    };
+}
+
+// Newest committer date (%cI = strict ISO 8601, valid <lastmod> as-is).
+function fileLastMod(cache, file) {
+    if (cache.files.has(file)) return cache.files.get(file);
     let date = null;
     try {
-        if (!gitUnusable()) date = git(["log", "-1", "--format=%cI", "--", file]) || null;
-    } catch {
-        date = null;
-    }
-    fileDateCache.set(file, date);
+        date = git(cache.root, ["log", "-1", "--format=%cI", "--", file]) || null;
+    } catch { /* No usable history. */ }
+    cache.files.set(file, date);
     return date;
 }
 
-// Chronological content history of a tracked JSON file (newest commit first):
-// [{ date, data }]. Each entry is the parsed file as of that commit, so we can
-// later ask "when did THIS subtree last change" without re-touching git. Cached
-// per file (the i18n dict / meta.json are reused across every page).
-const jsonHistoryCache = new Map();
-function jsonHistory(file) {
-    if (jsonHistoryCache.has(file)) return jsonHistoryCache.get(file);
+// --batch accepts both raw object IDs (posts) and commit:path (dictionaries
+// and metadata). Each reply is "<id> blob <bytes>\n<body>\n" or one line
+// "<ref> missing" for a deletion. Find byte boundaries before decoding UTF-8.
+function readJsonBlobs(root, refs) {
+    const values = new Map();
+    if (!refs.length) return values;
+    const data = execFileSync("git", ["cat-file", "--batch"], {
+        cwd: root, input: refs.join("\n") + "\n", maxBuffer,
+    });
+    let pos = 0;
+    for (const ref of refs) {
+        const end = data.indexOf(10, pos);
+        if (end < 0) throw new Error(`Missing git cat-file header for ${ref}`);
+        const header = data.toString("utf8", pos, end);
+        pos = end + 1;
+        const byPath = ref.includes(":");
+        if (byPath && header === `${ref} missing`) {
+            values.set(ref, null);
+            continue;
+        }
+        const [hash, type, length] = header.split(" ");
+        const size = Number(length);
+        if ((!byPath && (hash !== ref || type !== "blob")) ||
+            !Number.isSafeInteger(size) || size < 0 || data[pos + size] !== 10) {
+            throw new Error(`Invalid git cat-file response for ${ref}`);
+        }
+        let value = null;
+        if (type === "blob") {
+            try {
+                const text = data.toString("utf8", pos, pos + size);
+                value = JSON.parse(byPath ? text.trim() : text);
+            } catch { /* Invalid JSON at this revision. Keep its place in history. */ }
+        }
+        values.set(ref, value);
+        pos += size + 1;
+    }
+    return values;
+}
+
+// Keep git log's ordering and merge semantics, but read all versions of the
+// same file with one process instead of launching git show per revision.
+function jsonHistory(cache, file) {
+    if (cache.histories.has(file)) return cache.histories.get(file);
     let hist = [];
     try {
-        if (!gitUnusable()) {
-            const log = git(["log", "--format=%cI%x1f%H", "--", file]);
-            if (log) {
-                for (const line of log.split("\n")) {
-                    const sep = line.indexOf("\x1f");
-                    if (sep < 0) continue;
-                    const date = line.slice(0, sep);
-                    const hash = line.slice(sep + 1);
-                    let data = null;
-                    try {
-                        data = JSON.parse(git(["show", `${hash}:${file}`]));
-                    } catch {
-                        data = null; // absent or unparseable at that commit
-                    }
-                    hist.push({ date, data });
-                }
-            }
-        }
-    } catch {
-        hist = [];
+        const log = git(cache.root, ["log", "--format=%cI%x1f%H", "--", file]);
+        const revisions = log.split("\n").filter(Boolean).map((line) => {
+            const [date, hash] = line.split("\x1f");
+            return { date, ref: `${hash}:${file}` };
+        });
+        const values = readJsonBlobs(cache.root, revisions.map(({ ref }) => ref));
+        hist = revisions.map(({ date, ref }) => ({ date, data: values.get(ref) }));
+    } catch (error) {
+        console.warn(`[lastmod] Cannot read ${file} history: ${error.message}`);
     }
-    jsonHistoryCache.set(file, hist);
+    cache.histories.set(file, hist);
     return hist;
 }
 
@@ -100,18 +131,33 @@ const getIn = (obj, dotted) =>
 // file) actually changed value. Walks newest -> oldest and returns the first
 // commit whose projection differs from the next-older one, i.e. the most recent
 // commit that touched *these* keys (ignoring unrelated edits to the same file).
-function jsonSubtreeLastMod(file, keyPaths, defaults = {}) {
+function jsonSubtreeLastMod(cache, file, keyPaths, defaults = {}) {
     const keys = [...new Set(keyPaths)].filter(Boolean).sort();
     if (keys.length === 0) return null;
-    const hist = jsonHistory(file);
-    if (hist.length === 0) return null;
-    const project = (data) => JSON.stringify(keys.map((k) => getIn(data, k) ?? defaults[k] ?? null));
+    return lastChange(jsonHistory(cache, file), (data) =>
+        JSON.stringify(keys.map((k) => getIn(data, k) ?? defaults[k] ?? null))
+    );
+}
+
+function lastChange(hist, project) {
     for (let i = 0; i < hist.length; i++) {
         const cur = project(hist[i].data);
         const older = i + 1 < hist.length ? project(hist[i + 1].data) : null;
         if (cur !== older) return hist[i].date;
     }
-    return hist[hist.length - 1].date;
+    return hist.at(-1)?.date ?? null;
+}
+
+function profileLastMod(cache, resume) {
+    // All profile URLs appear in sameAs. Home-only addresses and usernames
+    // don't change the resume, even though both pages read the same file.
+    return lastChange(jsonHistory(cache, "profile-data.json"), (data) => {
+        if (!data) return null;
+        const contacts = Object.entries(data.contacts || {}).map(([key, contact]) =>
+            (resume ? resumeContacts.includes(key) : contact?.icon) ? contact : contact?.url
+        ).filter(Boolean);
+        return JSON.stringify([contacts, data.skills]);
+    });
 }
 
 // The index and the article consume different parts of a record. Compare
@@ -132,11 +178,11 @@ function postViews(record, locale) {
 // Walk the published branch once. Raw diffs give us both blob IDs even for
 // removals. A rename changes a card URL, so treat it as a removal + addition.
 // First-parent diffs include the net changes introduced by a merge.
-function readPostDates() {
+function readPostDates(root) {
     const dates = new Map();
     const changes = [];
-    const blobs = new Map();
-    const log = git(["log", "--first-parent", "--no-renames", "--raw", "--no-abbrev", "--format=%cI",
+    const ids = new Set();
+    const log = git(root, ["log", "--first-parent", "--no-renames", "--raw", "--no-abbrev", "--format=%cI",
         "--", ":(glob)articles/*.post.json"]);
     let date;
     for (const line of log.split("\n")) {
@@ -149,30 +195,9 @@ function readPostDates() {
         if (!match) continue;
         const [, before, after, slug] = match;
         changes.push({ date, slug, before, after });
-        for (const id of [before, after]) if (!/^0+$/.test(id)) blobs.set(id, null);
+        for (const id of [before, after]) if (!/^0+$/.test(id)) ids.add(id);
     }
-    if (!blobs.size) return dates;
-
-    // --batch frames each object as "<id> blob <bytes>\n<body>\n".
-    // Slice bytes before decoding: localized text is not single-byte.
-    const data = execFileSync("git", ["cat-file", "--batch"], {
-        input: [...blobs.keys()].join("\n") + "\n",
-        maxBuffer,
-    });
-    let pos = 0;
-    for (const id of blobs.keys()) {
-        const end = data.indexOf(10, pos);
-        const [hash, type, length] = data.toString("ascii", pos, end).split(" ");
-        const size = Number(length);
-        if (hash !== id || type !== "blob" || !Number.isSafeInteger(size) || end + size + 1 >= data.length) {
-            throw new Error(`Invalid git cat-file response for ${id}`);
-        }
-        pos = end + 1;
-        try {
-            blobs.set(id, JSON.parse(data.toString("utf8", pos, pos + size)));
-        } catch { /* No usable post at that revision. */ }
-        pos += size + 1;
-    }
+    const blobs = readJsonBlobs(root, [...ids]);
 
     // The first differing projection is the newest meaningful edit.
     for (const { date, slug, before, after } of changes) {
@@ -187,18 +212,16 @@ function readPostDates() {
     return dates;
 }
 
-let postDates;
-function postLastMod(locale, slug, buildTime) {
-    if (gitUnusable()) return buildTime;
-    if (postDates === undefined) {
+function postLastMod(cache, locale, slug, buildTime) {
+    if (cache.postDates === undefined) {
         try {
-            postDates = readPostDates();
+            cache.postDates = readPostDates(cache.root);
         } catch (error) {
             console.warn(`[lastmod] Cannot read post history: ${error.message}`);
-            postDates = null;
+            cache.postDates = null;
         }
     }
-    return postDates ? postDates.get(slug ? locale + "/" + slug : locale) : buildTime;
+    return cache.postDates ? cache.postDates.get(slug ? locale + "/" + slug : locale) : buildTime;
 }
 
 // The i18n-fanout's {{t.dotted.key}} tokens.
@@ -246,6 +269,8 @@ function metaPaths(entryRel, locale, meta, isPost) {
 // its file mtime nor the i18n keys it references (a nav label rename is not a
 // content change either) count towards the date.
 const CHROME_FILES = new Set([
+    "components/head-common.html",
+    "components/profile-image.html",
     "components/waybar.html",
     "components/icons_common.html",
     "components/speculation.html",
@@ -253,10 +278,17 @@ const CHROME_FILES = new Set([
 
 // Newest of a page's real inputs (composed HTML files + referenced i18n keys +
 // rendered meta keys), or `buildTime` when git can't answer honestly.
-export function pageLastMod(root, entryRel, { meta = {}, i18nDir = "i18n", buildTime } = {}) {
+export function pageLastMod(root, entryRel, site = {}) {
     entryRel = entryRel.replace(/\\/g, "/");
+    const cache = site.lastmodCache ?? createCache(root);
+    if (cache.shallow) return site.buildTime;
+    if (!cache.pages.has(entryRel)) cache.pages.set(entryRel, computeLastMod(cache, entryRel, site));
+    return cache.pages.get(entryRel);
+}
+
+function computeLastMod(cache, entryRel, { meta = {}, i18nDir = "i18n", buildTime }) {
     const locale = localeOf(entryRel);
-    const { files, keysByFile } = resolveGraph(root, entryRel);
+    const { files, keysByFile } = resolveGraph(cache.root, entryRel);
     const slug = postSlug(entryRel);
     const isIndex = /^(?:ru\/)?articles\/index\.html$/.test(entryRel);
     const blog = isIndex || !!slug;
@@ -271,20 +303,21 @@ export function pageLastMod(root, entryRel, { meta = {}, i18nDir = "i18n", build
     const profile = /^(?:ru\/)?(index|resume)\.html$/.exec(entryRel);
     if (profile) {
         keys.push("person", "home.role", "schema.site_desc", "schema.person_desc",
-            "resume.edu.school", "resume.edu.degree", "resume.edu.honors");
-        if (profile[1] === "resume") keys.push("schema.page_resume", "art.crumb_home", "resume.crumb");
-        else keys.push("schema.page_home");
+            "resume.edu.school", "resume.edu.degree", "resume.edu.honors", "ui.copy_email");
+        if (profile[1] === "resume") keys.push("schema.page_resume", "art.crumb_home", "resume.crumb", "resume.cat");
+        else keys.push("schema.page_home", "ui.copy_discord", "ui.copy_yandex");
     }
     // Before the author name was localized, blog JSON-LD used the site's
     // English name. Moving that same name to a dictionary didn't change it.
     const defaults = blog ? { "person.name": meta.siteName } : {};
     const candidates = [
-        ...contentFiles.map(fileLastMod),
-        profile ? fileLastMod("json-ld.js") : null,
-        profile ? jsonSubtreeLastMod("meta.json", ["authorEmail"]) : null,
-        blog ? postLastMod(locale, slug, buildTime) : null,
-        jsonSubtreeLastMod(path.posix.join(i18nDir, `${locale}.json`), keys, defaults),
-        jsonSubtreeLastMod("meta.json", metaPaths(entryRel, locale, meta, !!slug)),
+        ...contentFiles.map((file) => fileLastMod(cache, file)),
+        profile ? fileLastMod(cache, "json-ld.js") : null,
+        profile ? jsonSubtreeLastMod(cache, "meta.json", ["authorEmail"]) : null,
+        profile ? profileLastMod(cache, profile[1] === "resume") : null,
+        blog ? postLastMod(cache, locale, slug, buildTime) : null,
+        jsonSubtreeLastMod(cache, path.posix.join(i18nDir, `${locale}.json`), keys, defaults),
+        jsonSubtreeLastMod(cache, "meta.json", metaPaths(entryRel, locale, meta, !!slug)),
     ].filter(Boolean);
     if (candidates.length === 0) return buildTime;
     return candidates.reduce((a, b) =>
