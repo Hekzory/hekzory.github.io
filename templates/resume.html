@@ -31,7 +31,9 @@
                         <h1 id="page-title" class="name-shimmer">{{t.person.name}}</h1>
                         <h2 class="role">{{t.home.role}}</h2>
                         <p class="location">📍 {{t.home.location}}</p>
-                        <p class="resume-doc-label">{{t.resume.doc_label}}</p>
+                        <p class="resume-doc-label">{{t.resume.doc_label}}
+                            <button type="button" class="resume-print" hidden>{{t.resume.print}}</button>
+                        </p>
                         <div class="profile-contact">
                             {{profile_contacts}}
                             <!-- Paper only: the one link a reader of a printout can actually type. -->

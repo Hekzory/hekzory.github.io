@@ -59,3 +59,26 @@ test('contacts stay available when clipboard access is missing or denied', async
     assert.equal(dialog.open, true);
     assert.equal(status.textContent, 'Copied');
 });
+
+test('fallback light dismiss requires both ends of the gesture outside the card', () => {
+    const dialog = Object.assign(new EventTarget(), {
+        open: true,
+        getBoundingClientRect: () => ({ left: 20, top: 20, right: 200, bottom: 200 }),
+        close() { this.open = false; },
+    });
+    const document = {
+        querySelector: sel => sel === '#clipboard-dialog' ? dialog : null,
+        querySelectorAll: () => [],
+        getElementById: () => null,
+    };
+    runInNewContext(main, { document });
+    const send = (type, x) => dialog.dispatchEvent(Object.assign(new Event(type), { clientX: x, clientY: 50 }));
+    for (const [start, end] of [[100, 250], [10, 30], [30, 30]]) {
+        send('pointerdown', start);
+        send('click', end);
+        assert.equal(dialog.open, true);
+    }
+    send('pointerdown', 10);
+    send('click', 10);
+    assert.equal(dialog.open, false);
+});

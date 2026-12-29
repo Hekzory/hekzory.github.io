@@ -5,19 +5,15 @@
 // warm this chunk up without starting the terminal.
 import "../css/terminal.css";
 import { pageWeight } from './terminal-du.js';
-import { catOutput, moscowTime, selectEasterEgg, selectScenario, terminalPath } from './terminal-program.js';
+import { Playback, catOutput, moscowTime, selectEasterEgg, selectScenario, terminalPath } from './terminal-program.js';
 
 let SYS;
 let battery;
 
 async function readBattery() {
-    // An optional Easter egg should never block playback on a stalled API.
+    // The battery Easter egg can participate in a later run if available.
     try {
-        if (!navigator.getBattery) return;
-        battery = await Promise.race([
-            navigator.getBattery(),
-            new Promise(resolve => setTimeout(resolve, 100)),
-        ]);
+        battery = await navigator.getBattery?.();
     } catch { /* unavailable */ }
 }
 
@@ -634,9 +630,6 @@ const EASTER_EGGS = {
     }
 };
 
-/**
- * Terminal Class - Animation-only, no interactivity
- */
 class Terminal {
     constructor(element) {
         this.element = element;
@@ -644,11 +637,25 @@ class Terminal {
         this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
         this.currentPath = ['~'];
         this.currentGitBranch = null;
-        this.maxLines = 50;
-        this.abortController = null;
+        this.pause = document.getElementById('terminal-pause');
+        this.latest = document.getElementById('terminal-latest');
+        this.pauseLabel = this.pause.textContent;
+        this.pause.addEventListener('click', () => {
+            const paused = !this.playback.paused;
+            this.playback.paused = paused;
+            this.pause.textContent = paused ? this.pause.dataset.resume : this.pauseLabel;
+            this.element.classList.toggle('paused', paused);
+        });
+
+        this.element.addEventListener('scroll', () => this.updatePosition());
+        this.latest.addEventListener('click', () => {
+            this.element.focus({ preventScroll: true });
+            this.element.scrollTop = this.element.scrollHeight;
+            this.updatePosition();
+        });
 
         store.set('terminal_visits', String(visitCount() + 1));
-        this.batteryReady = readBattery();
+        readBattery();
     }
 
     /**
@@ -657,12 +664,11 @@ class Terminal {
     async start() {
         if (!this.element) return;
 
-        this.abortController = new AbortController();
-        const { signal } = this.abortController;
+        this.playback = new Playback();
+        this.pause.hidden = this.reducedMotion.matches;
+        const { signal } = this.playback;
 
         try {
-            await this.batteryReady;
-            if (signal.aborted) return;
             const easterEgg = selectEasterEgg(EASTER_EGGS);
             if (easterEgg) {
                 await this.playScenario(easterEgg, signal);
@@ -694,6 +700,9 @@ class Terminal {
             this.currentPath = ['~'];
             this.currentGitBranch = null;
             this.printPrompt();
+            if (document.activeElement === this.pause) this.element.focus({ preventScroll: true });
+            this.pause.hidden = true;
+            this.updatePosition();
         }
     }
 
@@ -861,7 +870,6 @@ class Terminal {
 
         this.element.appendChild(line);
         this.scrollToBottom();
-        this.pruneLines();
 
         const cmdSpan = line.querySelector('.cmd');
         let currentText = '';
@@ -989,8 +997,6 @@ class Terminal {
             frag.appendChild(div);
         }
         this.element.appendChild(frag);
-
-        this.pruneLines();
     }
 
     /**
@@ -1043,45 +1049,34 @@ class Terminal {
         return html;
     }
 
-    pruneLines() {
-        while (this.element.children.length > this.maxLines) {
-            this.element.removeChild(this.element.firstChild);
-        }
+    // A run has at most three short scenarios. Keep its whole transcript
+    // until reset so even the first line stays selectable while reading.
+    updatePosition() {
+        const { scrollTop, scrollHeight, clientHeight } = this.element;
+        const atEnd = scrollHeight - clientHeight - scrollTop <= 1;
+        if (atEnd && document.activeElement === this.latest) this.element.focus({ preventScroll: true });
+        this.latest.hidden = atEnd;
     }
 
     scrollToBottom() {
-        // A static transcript starts at the first line and can be read at any pace.
-        if (!this.reducedMotion.matches) this.element.scrollTop = this.element.scrollHeight;
+        if (this.reducedMotion.matches || !this.latest.hidden) return;
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed && this.element.contains(selection.anchorNode)) {
+            this.latest.hidden = false;
+            return;
+        }
+        this.element.scrollTop = this.element.scrollHeight;
     }
 
     wait(ms) {
-        if (this.reducedMotion.matches) return;
-        return new Promise((resolve, reject) => {
-            const ac = this.abortController;
-            const onDone = () => {
-                if (ac) ac.signal.removeEventListener('abort', onAbort);
-                resolve();
-            };
-            const onAbort = () => {
-                clearTimeout(timeout);
-                reject(new DOMException('Aborted', 'AbortError'));
-            };
-            const timeout = setTimeout(onDone, ms);
-            if (ac) {
-                if (ac.signal.aborted) { clearTimeout(timeout); reject(new DOMException('Aborted', 'AbortError')); return; }
-                ac.signal.addEventListener('abort', onAbort, { once: true });
-            }
-        });
-    }
-
-    stop() {
-        if (this.abortController) {
-            this.abortController.abort();
-        }
+        if (!this.reducedMotion.matches) return this.playback.wait(ms);
     }
 
     reset() {
-        this.stop();
+        this.playback.stop();
+        this.pause.textContent = this.pauseLabel;
+        this.latest.hidden = true;
+        this.element.classList.remove('paused');
         this.element.replaceChildren();
         this.currentPath = ['~'];
         this.currentGitBranch = null;
@@ -1153,7 +1148,7 @@ export function initTerminal(systemConfig) {
     const header = terminalTile.querySelector('.terminal-header');
     document.addEventListener('touchstart', (e) => {
         if (terminalTile.inert) return;
-        touchStartY = e.touches.length === 1 && header.contains(e.target) && !terminalCloseBtn.contains(e.target)
+        touchStartY = e.touches.length === 1 && header.contains(e.target) && !e.target.closest('button')
             ? e.touches[0].clientY : null;
     }, { passive: true });
 

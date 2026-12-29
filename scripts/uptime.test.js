@@ -20,8 +20,8 @@ for (const [name, zone, start, hours, before, after] of [
         t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: Date.parse(start) });
         const uptime = { parentElement: {} };
         runInNewContext(main, {
-            Date, setTimeout, setInterval,
-            document: { querySelector: () => null, getElementById: id => id === 'uptime-value' ? uptime : null },
+            Date, setTimeout, clearTimeout, window: new EventTarget(),
+            document: Object.assign(new EventTarget(), { querySelector: () => null, getElementById: id => id === 'uptime-value' ? uptime : null }),
         });
         t.mock.timers.tick(1000);
         assert.equal(uptime.textContent, before);
@@ -31,3 +31,40 @@ for (const [name, zone, start, hours, before, after] of [
         assert.equal(uptime.textContent, after);
     });
 }
+
+test('restoring a page resyncs one timer per widget, even after a hidden midnight', t => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-09-10T23:59:57') });
+    const pending = new Map();
+    const window = new EventTarget();
+    const uptime = { parentElement: {} };
+    const time = Object.assign(new EventTarget(), { classList: { add() {} } });
+    const clock = { append() {} };
+    const document = Object.assign(new EventTarget(), {
+        querySelector: sel => sel === '.clock' ? clock : null,
+        getElementById: id => id === 'uptime-value' ? uptime : null,
+        createElement: () => time,
+    });
+    runInNewContext(main, {
+        document, window, Date,
+        setTimeout(fn, ms) {
+            const id = Symbol();
+            pending.set(id, ms);
+            return id;
+        },
+        clearTimeout(id) { pending.delete(id); },
+    });
+    assert.equal(time.textContent, '23:59');
+    assert.deepEqual([...pending.values()], [3000, 3000]);
+    document.hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(pending.size, 0);
+
+    t.mock.timers.tick(70000);
+    document.hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    assert.equal(time.textContent, '00:01');
+    assert.equal(uptime.textContent, '23y 0m 0d');
+    assert.equal(pending.size, 2);
+    assert.ok([...pending.values()].includes(53000));
+});

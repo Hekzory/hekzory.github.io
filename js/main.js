@@ -3,44 +3,48 @@
 
     const $ = document.querySelector.bind(document);
 
-    // --- Clock Functionality ---
+    // Resync on return from a background tab or the back/forward cache.
+    // One timeout per visible widget, always aligned to its next local boundary.
+    function schedule(update, nextDelay) {
+        let timer;
+        function sync() {
+            clearTimeout(timer);
+            if (document.hidden) return;
+            const now = new Date();
+            update(now);
+            timer = setTimeout(sync, nextDelay(now));
+        }
+        document.addEventListener('visibilitychange', sync);
+        window.addEventListener('pageshow', e => { if (e.persisted) sync(); });
+        sync();
+    }
+
     const clockModule = $('.clock');
     if (clockModule) {
         const clockEl = document.createElement('time');
         clockEl.id = 'clock';
         clockEl.className = 'label';
-
-        function updateClock() {
-            const now = new Date();
-            const hours = String(now.getHours()).padStart(2, '0');
-            const minutes = String(now.getMinutes()).padStart(2, '0');
-            const timeString = `${hours}:${minutes}`;
-            if (clockEl.dateTime === timeString) return;
-            clockEl.dateTime = timeString;
-            clockEl.textContent = timeString;
-            clockEl.classList.add('clock-tick');
-        }
-
-        updateClock();
         clockModule.append(clockEl);
-        clockModule.hidden = false;
         clockEl.addEventListener('animationend', () => clockEl.classList.remove('clock-tick'));
 
-        // Sync the first tick to a minute boundary.
-        setTimeout(() => {
-            updateClock();
-            setInterval(updateClock, 60000);
-        }, 60000 - (Date.now() % 60000));
+        schedule(now => {
+            const time = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+            if (clockEl.dateTime === time) return;
+            clockEl.dateTime = time;
+            clockEl.textContent = time;
+            clockEl.classList.add('clock-tick');
+            clockModule.hidden = false;
+        }, now => 60000 - (now % 60000));
     }
 
-    // --- Uptime Functionality ---
-    function updateUptime() {
-        const uptimeEl = document.getElementById('uptime-value');
-        if (!uptimeEl) return;
+    const uptimeEl = document.getElementById('uptime-value');
+    if (uptimeEl) {
+        // Recompute local midnight every day, including 23/25-hour DST days.
+        schedule(updateUptime, now => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now);
+    }
 
+    function updateUptime(now) {
         const birthDate = new Date('2003-09-11T00:00:00');
-        const now = new Date();
-
         let years = now.getFullYear() - birthDate.getFullYear();
         let months = now.getMonth() - birthDate.getMonth();
         let days = now.getDate() - birthDate.getDate();
@@ -60,18 +64,6 @@
         uptimeEl.parentElement.hidden = false;
     }
 
-    // Age is shown as y/m/d, so it only changes at midnight. Sync one tick to the
-    // next local midnight, then refresh once per day — no per-minute wakeups.
-    updateUptime();
-    (function scheduleUptime() {
-        const now = new Date();
-        const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-        setTimeout(() => {
-            updateUptime();
-            scheduleUptime();
-        }, nextMidnight - now);
-    })();
-
     // --- Clipboard Dialog ---
     class ClipboardDialog {
         constructor() {
@@ -80,16 +72,26 @@
 
             this.$content = document.getElementById('clipboard-content');
             this.$status = document.getElementById('clipboard-status');
-            this.$closeBtn = this.$dialog.querySelector('.close-btn');
             this.setupEvents();
         }
 
         setupEvents() {
-            this.$closeBtn.addEventListener('click', () => this.close());
-            this.$dialog.addEventListener('click', (e) => {
-                if (e.target === this.$dialog) this.close();
-            });
-            // Escape is handled natively by <dialog> showModal().
+            // Native light dismiss keeps a selection dragged past the edge.
+            // Older engines must also see BOTH ends on the backdrop.
+            const dialog = this.$dialog;
+            if (!('closedBy' in dialog)) {
+                const outside = e => {
+                    if (e.target !== dialog) return false;
+                    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+                    return e.clientX < left || e.clientX >= right || e.clientY < top || e.clientY >= bottom;
+                };
+                let fromBackdrop = false;
+                dialog.addEventListener('pointerdown', e => { fromBackdrop = outside(e); });
+                dialog.addEventListener('click', e => {
+                    if (fromBackdrop && outside(e)) dialog.close();
+                    fromBackdrop = false;
+                });
+            }
             // Until this module runs, mailto links and selectable text work on their own.
             for (const btn of document.querySelectorAll('.contact-btn')) {
                 const { content, copyLabel } = btn.dataset;
@@ -135,12 +137,6 @@
                 this.$dialog.showModal();
             }
         }
-
-        // Native close() drops [open]; CSS (@starting-style + transition-behavior:
-        // allow-discrete) animates the fade-out, so no JS timer is needed.
-        close() {
-            this.$dialog.close();
-        }
     }
 
     new ClipboardDialog();
@@ -156,7 +152,9 @@
         const SUPPORTED = ['en', 'ru'];
         const curLang = document.documentElement.lang === 'ru' ? 'ru' : 'en';
         const otherLang = curLang === 'en' ? 'ru' : 'en';
+        let choice;
         const store = (lang) => {
+            choice = lang;
             try { localStorage.setItem(KEY, lang); } catch (_) { /* private mode */ }
         };
 
@@ -177,19 +175,29 @@
             suggest();
         }
 
+        window.addEventListener('pageshow', e => { if (e.persisted) suggest(); });
+        window.addEventListener('storage', e => {
+            if (e.key === KEY || e.key === null) suggest();
+        });
+
         function suggest() {
-            let stored = null;
-            try { stored = localStorage.getItem(KEY); } catch (_) { /* private mode */ }
+            if (document.prerendering) return;
+            try { choice = localStorage.getItem(KEY); } catch (_) { /* use in-page choice */ }
             // Only the manifest launch URL follows the saved language. Consume
             // its marker so sharing the resulting URL preserves this page.
             if (location.pathname === '/' && location.search === '?launch=shortcut') {
-                if (stored === 'ru') {
+                if (choice === 'ru') {
                     location.replace('/ru/' + location.hash);
                     return;
                 }
                 history.replaceState(history.state, '', '/' + location.hash);
             }
-            if (stored) return; // user already chose — never nag
+            const existing = $('.lang-banner');
+            if (choice) {
+                existing?.remove();
+                return;
+            }
+            if (existing) return;
 
             const navs = navigator.languages || [navigator.language || ''];
             let preferred = null;
@@ -253,20 +261,50 @@
 
         let openTerminal;
         let reload = false;
+        let loading = false;
+        const label = terminalToggleTile.querySelector('span');
+        const openLabel = label.textContent;
         terminalToggleTile.addEventListener('click', async () => {
             if (reload) return location.reload();
+            if (openTerminal) return openTerminal();
+            if (loading) return;
 
-            if (!openTerminal) {
-                try {
-                    const { initTerminal } = await loadTerminal();
-                    openTerminal ??= initTerminal(system);
-                } catch {
-                    // A missing chunk after a deploy may require fresh HTML.
-                    // Offer a reload without discarding the page automatically.
-                    reload = true;
-                    terminalToggleTile.querySelector('span').textContent = terminalToggleTile.dataset.reload;
-                    return;
-                }
+            // Cancel the intent, not the import. A later click can still use
+            // the cached chunk, without the first request stealing focus.
+            const request = new AbortController();
+            const { signal } = request;
+            const cancel = () => request.abort();
+            loading = true;
+            terminalToggleTile.setAttribute('aria-busy', 'true');
+            label.textContent = terminalToggleTile.dataset.loading;
+            signal.addEventListener('abort', () => {
+                loading = false;
+                label.textContent = reload ? terminalToggleTile.dataset.reload : openLabel;
+                terminalToggleTile.removeAttribute('aria-busy');
+            }, { once: true });
+            const leave = (e) => { if (!terminalToggleTile.contains(e.target)) cancel(); };
+            document.addEventListener('focusin', leave, { signal });
+            document.addEventListener('pointerdown', leave, { signal });
+            window.addEventListener('pagehide', cancel, { signal });
+            matchMedia('(max-width: 768px)').addEventListener('change', cancel, { signal });
+            if ('CloseWatcher' in window) {
+                new CloseWatcher({ signal }).onclose = cancel;
+            } else {
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') cancel();
+                }, { signal });
+            }
+
+            try {
+                const { initTerminal } = await loadTerminal();
+                if (signal.aborted) return;
+                openTerminal = initTerminal(system);
+            } catch {
+                // Only offer a reload for an active request.
+                if (!signal.aborted) reload = true;
+                return;
+            } finally {
+                cancel();
             }
             openTerminal();
         });
@@ -282,15 +320,46 @@
     // var, or verbatim error line. Article-post pages only (others lack it).
     const articleBody = $('.article-content');
     if (articleBody) {
+        const selectCode = code => window.getSelection()?.selectAllChildren(code);
         articleBody.addEventListener('dblclick', (e) => {
             const code = e.target.closest('code');
-            if (!code) return;
-            const range = document.createRange();
-            range.selectNodeContents(code);
-            const sel = window.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(range);
+            if (code) selectCode(code);
         });
+
+        // Keep controls outside the snippet so neither manual nor programmatic
+        // copying picks up labels. Table alternatives stay individually selectable.
+        const { copy, copied, manual } = articleBody.dataset;
+        for (const code of articleBody.querySelectorAll('pre > code')) {
+            const actions = document.createElement('span');
+            actions.className = 'code-actions';
+            const status = document.createElement('span');
+            status.setAttribute('role', 'status');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = copy;
+            actions.append(status, button);
+            code.parentElement.prepend(actions);
+
+            let reset;
+            button.addEventListener('click', async () => {
+                clearTimeout(reset);
+                status.textContent = '';
+                try {
+                    await navigator.clipboard.writeText(code.textContent);
+                    status.textContent = copied;
+                } catch {
+                    selectCode(code);
+                    status.textContent = manual;
+                }
+                reset = setTimeout(() => { status.textContent = ''; }, 5000);
+            });
+        }
+    }
+
+    const print = $('.resume-print');
+    if (print && typeof window.print === 'function') {
+        print.addEventListener('click', () => window.print());
+        print.hidden = false;
     }
 
 })();

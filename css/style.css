@@ -88,7 +88,7 @@
 
     /* The site face with its metric-matched fallbacks (see the @font-face
        blocks above). A token so that inside text set in another face (article
-       prose on phones, articles.css) headings can keep this one. */
+       prose, articles.css) headings can keep this one. */
     --font-mono: "Martian Mono", "Martian Mono Fallback Consolas", "Martian Mono Fallback", monospace;
 }
 
@@ -301,13 +301,30 @@ li {
     flex-shrink: 0;
     view-transition-name: waybar;
 
-    @media (max-width: 48em) {
+    @media (max-width: 48em), (any-pointer: coarse) {
         height: auto;
         min-height: 44px;
-        padding: 2px 12px;
+        padding: 2px clamp(4px, 4vw - 8px, 12px);
         flex-wrap: wrap;
         gap: 4px;
 
+        & .workspace {
+            min-height: 40px;
+        }
+
+        & .lang-link {
+            display: grid;
+            place-items: center;
+            min-width: 40px;
+            min-height: 40px;
+        }
+
+        & .waybar-right {
+            margin-inline-start: auto;
+        }
+    }
+
+    @media (max-width: 48em) {
         & .waybar-left {
             flex-wrap: wrap;
             gap: 4px;
@@ -316,14 +333,9 @@ li {
         & .workspace {
             flex-direction: column;
             justify-content: center;
-            min-height: 40px;
             padding: 3px 6px;
             gap: 2px;
             font-size: 0.72rem;
-        }
-
-        & .waybar-right {
-            margin-inline-start: auto;
         }
     }
 }
@@ -473,7 +485,8 @@ li {
 }
 
 .lang-link {
-    padding: 2px 7px;
+    padding: 4px 7px;
+    min-height: 24px;
     border-radius: 3px;
     color: var(--fg-dim);
     text-decoration: none;
@@ -487,6 +500,18 @@ li {
         background: var(--primary);
         color: var(--bg);
         font-weight: bold;
+    }
+}
+
+/* The OS may give current and inactive links identical colors. */
+@media (forced-colors: active) {
+    .waybar a:is(.workspace, .lang-link)[aria-current] {
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+    }
+
+    :focus-visible {
+        outline-color: Highlight;
     }
 }
 
@@ -509,9 +534,9 @@ html:has(.lang-banner) {
     align-items: center;
     justify-content: center;
     gap: 12px;
-    padding: 8px 12px;
+    padding: 2px 12px;
     /* Clear the home indicator / gesture bar on notched phones. */
-    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(2px + env(safe-area-inset-bottom, 0px));
     background: var(--surface-highlight);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
@@ -532,6 +557,9 @@ html:has(.lang-banner) {
     }
 
     & a {
+        display: flex;
+        align-items: center;
+        min-height: 40px;
         color: var(--primary);
         text-decoration: none;
         font-weight: bold;
@@ -545,8 +573,8 @@ html:has(.lang-banner) {
 
 .lang-banner-dismiss {
     flex-shrink: 0;
-    min-width: 24px;
-    min-height: 24px;
+    min-width: 40px;
+    min-height: 40px;
     background: none;
     border: none;
     color: var(--fg-dim);
@@ -969,28 +997,36 @@ mark {
     text-align: center;
     overflow: hidden;
 
-    &::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(45deg, transparent, color-mix(in srgb, var(--primary) 10%, transparent), transparent);
-        transform: translateX(-100%);
-        transition: transform 0.5s;
+    @media (prefers-reduced-motion: no-preference) {
+        &::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(45deg, transparent, color-mix(in srgb, var(--primary) 10%, transparent), transparent);
+            transform: translateX(-100%);
+            transition: transform 0.5s;
+        }
+
+        &:hover {
+            transform: translateY(-3px);
+        }
+
+        &:hover::before {
+            transform: translateX(100%);
+        }
+
+        &:hover .conn-icon {
+            transform: scale(1.1);
+        }
     }
 
     &:hover {
         background: color-mix(in srgb, var(--border) 70%, transparent);
         border-color: var(--primary);
-        transform: translateY(-3px);
         box-shadow: 0 6px 20px color-mix(in srgb, var(--primary) 15%, transparent);
-
-        &::before {
-            transform: translateX(100%);
-        }
 
         & .conn-icon {
             fill: var(--primary);
-            transform: scale(1.1);
             filter: drop-shadow(0 0 8px var(--primary));
 
             @media (forced-colors: active) {
@@ -1080,6 +1116,7 @@ mark {
     position: fixed;
     inset: auto 0 0 0;
     height: 40vh;
+    height: min(100dvh, max(16rem, 40dvh));
     z-index: 1000;
     transform: translateY(100%);
     transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -1178,69 +1215,54 @@ mark {
 }
 
 /* --- Clipboard Dialog --- */
+html:has(.clipboard[open]) {
+    overflow: hidden;
+}
+
 .clipboard {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.6);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-    border: none;
-    width: 100vw;
-    height: 100vh;
-    max-width: none;
-    max-height: none;
-    margin: 0;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    /* Native entry/exit animation: display + overlay use allow-discrete so the
-       dialog stays painted through its fade-out when close() drops [open].
-       display lives on [open] ONLY — the closed dialog must fall back to the UA
-       display:none, or the invisible full-screen overlay eats every click. */
-    transition: opacity 0.2s, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
-    z-index: 1001;
+    /* The dialog itself bounds the card so closedby="any" sees the backdrop. */
+    width: min(400px, 90vw);
+    max-height: calc(100dvh - 1rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    margin: auto;
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--primary);
+    border-radius: var(--radius);
+    box-shadow: 0 0 40px color-mix(in srgb, var(--primary) 20%, transparent);
 
-    &[open] {
-        display: flex;
-        opacity: 1;
+    &::backdrop {
+        background: rgb(0 0 0 / 60%);
+        -webkit-backdrop-filter: blur(4px);
+        backdrop-filter: blur(4px);
+    }
 
-        /* Starting state for the entry transition (first paint in the top layer). */
-        @starting-style {
-            opacity: 0;
-        }
+    @media (prefers-reduced-motion: no-preference) {
+        opacity: 0;
+        transform: scale(0.95);
+        transition: opacity 0.2s, transform 0.2s, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
 
-        & .wrapper {
-            transform: scale(1);
+        &[open] {
+            opacity: 1;
+            transform: none;
 
             @starting-style {
+                opacity: 0;
                 transform: scale(0.95);
             }
         }
-    }
-
-    &::backdrop {
-        background: transparent;
-    }
-
-    & .wrapper {
-        background: var(--bg);
-        border: 1px solid var(--primary);
-        border-radius: var(--radius);
-        width: 400px;
-        max-width: 90vw;
-        box-shadow: 0 0 40px color-mix(in srgb, var(--primary) 20%, transparent);
-        transform: scale(0.95);
-        transition: transform 0.2s;
     }
 }
 
 .dialog-header {
     background: var(--surface-highlight);
-    padding: 12px 16px;
+    padding: 4px 8px 4px 16px;
     border-bottom: 1px solid var(--border);
     display: flex;
     justify-content: space-between;
     align-items: center;
+    overflow-wrap: anywhere;
 }
 
 .dialog-title {
@@ -1249,6 +1271,8 @@ mark {
 }
 
 .close-btn {
+    min-width: 40px;
+    min-height: 40px;
     background: none;
     border: none;
     color: var(--fg-dim);
@@ -1320,6 +1344,37 @@ mark {
 @keyframes shimmer {
     to {
         background-position: -200% 0;
+    }
+}
+
+/* Reserve the desktop widget slots until the module fills them. No dummy
+   values in the DOM or accessibility tree, no gaps with scripting disabled. */
+@media screen and (width > 48em) and (scripting: enabled) {
+    .clock[hidden],
+    .info-row[hidden] {
+        display: flex;
+        visibility: hidden;
+    }
+
+    .clock[hidden]::after {
+        content: "";
+        width: 5ch;
+    }
+}
+
+@media (prefers-contrast: more) {
+    :root {
+        --border: var(--fg-dim);
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .lang-banner, .terminal-tile {
+        background: var(--bg-dark);
+    }
+
+    .clipboard::backdrop {
+        background: var(--bg-dark);
     }
 }
 
