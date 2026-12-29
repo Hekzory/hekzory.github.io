@@ -36,7 +36,7 @@ export function profileContacts({ contacts }, email, t, resume) {
 export function skillGroups({ skills }, t) {
     return Object.entries(skills).map(([key, names]) => {
         const title = esc(t("resume.cat." + key));
-        const tags = names.map((name) => `<span class="skill-tag">${esc(name)}</span>`).join("");
+        const tags = names.map((name) => `<span>${esc(name)}</span>`).join("");
         return `<div class="skill-category"><h3 class="skill-category-title">${title}</h3><div class="skill-tags">${tags}</div></div>`;
     }).join("");
 }

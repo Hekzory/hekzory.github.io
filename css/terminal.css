@@ -8,7 +8,7 @@
 /* When the terminal drawer is open, recede the other tiles to focus it.
    Siblings only — never the fixed drawer's ancestor, since filter/opacity on
    an ancestor would strip the drawer's viewport-fixed positioning. */
-body:has(.terminal-tile.terminal-open) .grid-container > .tile:not(.terminal-tile):not(.terminal-toggle-tile) {
+.grid-container:has(> .terminal-open) > .tile:not(.terminal-tile, .terminal-toggle-tile) {
     opacity: 0.5;
     filter: blur(2px);
 }
@@ -16,7 +16,6 @@ body:has(.terminal-tile.terminal-open) .grid-container > .tile:not(.terminal-til
 /* CRT scanlines + faint RGB stripe over the whole drawer. */
 .terminal-tile::before {
     content: " ";
-    display: block;
     position: absolute;
     inset: 0;
     background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
@@ -91,26 +90,6 @@ body:has(.terminal-tile.terminal-open) .grid-container > .tile:not(.terminal-til
     &:focus-visible {
         outline-offset: -3px;
     }
-
-    /* Terminal selection */
-    & ::selection {
-        background: var(--primary);
-        color: var(--bg);
-    }
-}
-
-.line {
-    margin-bottom: 4px;
-}
-
-.prompt {
-    color: var(--secondary);
-    margin-right: 8px;
-    font-weight: bold;
-}
-
-.cmd {
-    color: var(--success);
 }
 
 .cursor {
@@ -146,25 +125,20 @@ body:has(.terminal-tile.terminal-open) .grid-container > .tile:not(.terminal-til
     padding-top: 6px;
 }
 
-.posh-line1 {
+.posh-line1, .posh-line2 {
     display: flex;
-    flex-wrap: wrap;
     gap: 6px;
     align-items: center;
+}
+
+.posh-line1 {
+    flex-wrap: wrap;
     margin-bottom: 2px;
 }
 
-.posh-line2 {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 2px;
+.posh-line2 { margin-top: 2px; }
 
-    & .cmd {
-        color: var(--success);
-        font-weight: 500;
-    }
-}
+.cmd { font-weight: 500; }
 
 .git-branch {
     font-style: italic;
@@ -177,12 +151,11 @@ body:has(.terminal-tile.terminal-open) .grid-container > .tile:not(.terminal-til
     margin-bottom: 6px;
     line-height: 1.5;
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
     min-height: 1lh;
 }
 
 /* Text Color Utilities */
-.text-success {
+.cmd, .text-success {
     color: var(--success);
 }
 

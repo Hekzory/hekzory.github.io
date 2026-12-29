@@ -12,7 +12,7 @@ import { latestKernelRelease } from "./cachyos-kernel.js";
 // locale from the entry's path (ru/... -> ru, else en), then resolves two token
 // families left in the templates/components:
 //   {{t.some.dotted.key}}  -> looked up in i18n/<locale>.json
-//   {{en_href}} / {{ru_href}} / {{en_active}} / {{ru_active}} / {{base}} / ...
+//   {{en_href}} / {{ru_href}} / {{base}} / ...
 //   {{description}} / {{published}} / {{modified}}  -> computed per page, so inline
 //       JSON-LD single-sources from the same meta.json + git lastmod the <meta>
 //       tags do (description can't drift; dateModified can't go stale).
@@ -67,8 +67,6 @@ export default function i18nFanoutPlugin(site) {
                 ru_href: ruHref,
                 // The other locale's counterpart (used by the suggestion banner).
                 alt_href: have.en && have.ru ? (locale === "en" ? ruHref : enHref) : "",
-                en_active: locale === "en" ? "active" : "",
-                ru_active: locale === "ru" ? "active" : "",
                 en_current: locale === "en" ? 'aria-current="page"' : "",
                 ru_current: locale === "ru" ? 'aria-current="page"' : "",
                 // Absolute helpers, handy for inline JSON-LD in templates.

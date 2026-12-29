@@ -1,23 +1,23 @@
 <header class="waybar">
     <a class="skip-link" href="#main">{{t.nav.skip}}</a>
     <nav class="waybar-left" aria-label="{{t.nav.primary_aria}}">
-        <a href="{{base}}/" class="module workspace" {{home_current}} aria-label="{{t.nav.home}}">
+        <a href="{{base}}/" class="module workspace" {{home_current}}>
             <svg class="icon" aria-hidden="true">
                 <use href="#i-logo"></use>
             </svg>
-            <span class="label">{{t.nav.home}}</span>
+            {{t.nav.home}}
         </a>
-        <a href="{{base}}/resume" class="module workspace" {{resume_current}} aria-label="{{t.nav.resume}}">
+        <a href="{{base}}/resume" class="module workspace" {{resume_current}}>
             <svg class="icon" aria-hidden="true">
                 <use href="#i-resume"></use>
             </svg>
-            <span class="label">{{t.nav.resume}}</span>
+            {{t.nav.resume}}
         </a>
-        <a href="{{base}}/articles/" class="module workspace" {{articles_current}} aria-label="{{t.nav.articles}}">
+        <a href="{{base}}/articles/" class="module workspace" {{articles_current}}>
             <svg class="icon" aria-hidden="true">
                 <use href="#i-articles"></use>
             </svg>
-            <span class="label">{{t.nav.articles}}</span>
+            {{t.nav.articles}}
         </a>
         <nav class="module window-title" aria-label="{{t.nav.breadcrumb_aria}}">
             <svg class="icon" aria-hidden="true">
@@ -30,8 +30,8 @@
     <div class="waybar-right">
         <nav class="module lang-switch" id="lang-switch" aria-label="{{t.lang.switch_aria}}"
             data-banner="{{t.lang.banner}}" data-alt-href="{{alt_href}}" data-dismiss="{{t.lang.dismiss}}">
-            <a class="lang-link {{en_active}}" href="{{en_href}}" hreflang="en" lang="en" {{en_current}}>EN</a>
-            <a class="lang-link {{ru_active}}" href="{{ru_href}}" hreflang="ru" lang="ru" {{ru_current}}>RU</a>
+            <a class="lang-link" href="{{en_href}}" hreflang="en" lang="en" {{en_current}}>EN</a>
+            <a class="lang-link" href="{{ru_href}}" hreflang="ru" lang="ru" {{ru_current}}>RU</a>
         </nav>
         <div class="module clock" hidden>
             <svg class="icon" aria-hidden="true">
