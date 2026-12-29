@@ -25,7 +25,9 @@ test("profile edits reach localized contacts, print, skills and JSON-LD together
         assert.match(html, /href="https:\/\/example.org\/a"/);
         assert.match(html, /href="mailto:name@example.org"/);
         assert.ok(html.includes(`data-copy-label="${ru.ui.copy_email}"`));
+        assert.ok(html.includes(`data-copied="${ru.ui.copied_address}"`));
     }
+    assert.ok(home.includes(`data-copied="${ru.ui.copied_username}"`));
     assert.match(home, /data-content="x&lt;&amp;"[^>]* hidden>/);
     assert.match(home, /Discord: x&lt;&amp;/);
     assert.doesNotMatch(home, /data-print=/);

@@ -6,79 +6,190 @@ import { runInNewContext } from 'node:vm';
 
 const main = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
 
-test('contacts stay available when clipboard access is missing or denied', async () => {
+const address = 'mail@example.org';
+
+function setup({ popover = true } = {}) {
     const navigator = {};
-    const address = 'mail@example.org';
-    const contact = Object.assign(new EventTarget(), {
-        href: 'mailto:' + address,
-        dataset: { content: address, copyLabel: 'Copy Email' },
-        setAttribute(key, value) { this[key] = value; },
-        click() { this.dispatchEvent(new Event('click', { cancelable: true })); },
+    function button(dataset) {
+        const classes = new Set();
+        classes.remove = classes.delete;
+        return Object.assign(new EventTarget(), {
+            dataset, classList: classes,
+            setAttribute(key, value) { this[key] = value; },
+            removeAttribute(key) { delete this[key]; },
+            contains(target) { return target === this; },
+            focus() { document.activeElement = this; },
+            click() { this.dispatchEvent(new Event('click', { cancelable: true })); },
+        });
+    }
+    const contact = button({ content: address, copyLabel: 'Copy Email', copied: 'Address copied' });
+    contact.href = 'mailto:' + address;
+    const discord = button({ content: 'username', copied: 'Username copied' });
+    const close = button({});
+    const panel = Object.assign(new EventTarget(), {
+        hidden: true,
+        querySelector: sel => sel === '.close-btn' ? close : null,
+        contains: target => target === content,
     });
-    const dialog = Object.assign(new EventTarget(), {
-        querySelector: () => new EventTarget(),
-        showModal() { this.open = true; },
-    });
-    const status = { dataset: { copied: 'Copied', manual: 'Copy manually' } };
-    const content = { focus() {} };
-    let selected;
-    const document = {
-        querySelector: sel => sel === '#clipboard-dialog' ? dialog : null,
-        querySelectorAll: sel => sel === '.contact-btn' ? [contact] : [],
+    const notice = { textContent: '' };
+    if (popover) {
+        for (const popup of [notice, panel]) {
+            popup.showPopover = () => { popup.open = true; };
+            popup.hidePopover = () => { popup.open = false; };
+        }
+    }
+    const status = { textContent: '' };
+    const content = button({});
+    const document = Object.assign(new EventTarget(), {
+        querySelector: sel => ({ '#clipboard-panel': panel, '.copy-notice': notice })[sel],
+        querySelectorAll: sel => sel === '.contact-btn' ? [contact, discord] : [],
         getElementById: id => ({ 'clipboard-content': content, 'clipboard-status': status })[id],
-    };
-    const window = { getSelection: () => ({ selectAllChildren: el => { selected = el.textContent; } }) };
-    runInNewContext(main, { document, navigator, window, setTimeout() {} });
+    });
+    const window = new EventTarget();
+    window.getSelection = () => ({
+        get isCollapsed() { return !window.selected; },
+        selectAllChildren(el) { window.selected = el.textContent; },
+    });
+    class IntersectionObserver {
+        constructor(callback) { window.intersect = callback; }
+        observe(target) { window.observed = target; }
+        disconnect() { window.observed = null; }
+    }
+    const timers = new Set();
+    runInNewContext(main, {
+        document, navigator, window, IntersectionObserver, requestAnimationFrame: fn => fn(),
+        setTimeout(fn) { timers.add(fn); return fn; },
+        clearTimeout(fn) { timers.delete(fn); },
+    });
+    return { contact, discord, panel, content, close, status, notice, navigator, window, document, timers };
+}
+
+test('contacts stay available when clipboard access is missing or denied', async () => {
+    const { contact, panel, content, close, navigator, window, notice, status, document } = setup();
     assert.equal(contact['aria-label'], 'Copy Email');
     assert.equal(contact.role, 'button');
 
     const click = () => new Event('click', { cancelable: true });
     assert.equal(contact.dispatchEvent(Object.assign(click(), { ctrlKey: true })), true);
-    assert.ok(!dialog.open);
+    assert.ok(panel.hidden);
 
     for (const clipboard of [undefined, { async writeText() { throw new Error('denied'); } }]) {
         navigator.clipboard = clipboard;
-        selected = null;
-        dialog.open = false;
+        window.selected = null;
         assert.equal(contact.dispatchEvent(click()), false);
         await setImmediate();
-        assert.equal(dialog.open, true);
-        assert.equal(status.textContent, 'Copy manually');
-        assert.equal(selected, address);
+        assert.equal(panel.open, true);
+        assert.equal(panel.hidden, false);
+        assert.equal(contact['aria-expanded'], 'true');
+        assert.equal(document.activeElement, content);
+        assert.equal(window.selected, address);
+        assert.equal(notice.textContent, '');
+        assert.equal(status.textContent, '');
+        close.click();
+        assert.equal(document.activeElement, contact);
+        assert.equal(panel.open, false);
+        assert.equal(contact['aria-expanded'], undefined);
     }
+});
 
+test('successful copies announce only the latest result and keep the manual panel closed', async () => {
+    const { contact, discord, panel, navigator, notice, status, timers } = setup();
     let written;
     navigator.clipboard = { async writeText(text) { written = text; } };
-    dialog.open = false;
     const space = type => Object.assign(new Event(type, { cancelable: true }), { key: ' ' });
     assert.equal(contact.dispatchEvent(space('keydown')), false);
     contact.dispatchEvent(space('keyup'));
-    assert.equal(dialog.open, false);
     await setImmediate();
     assert.equal(written, address);
-    assert.equal(dialog.open, true);
-    assert.equal(status.textContent, 'Copied');
+    assert.equal(panel.hidden, true);
+    assert.equal(notice.open, true);
+    assert.equal(notice.textContent, 'Address copied');
+    assert.equal(status.textContent, notice.textContent);
+    assert.ok(contact.classList.has('copy-source'));
+
+    discord.click();
+    await setImmediate();
+    assert.equal(written, 'username');
+    assert.equal(notice.textContent, 'Username copied');
+    assert.equal(status.textContent, notice.textContent);
+    assert.ok(!contact.classList.has('copy-source'));
+    assert.equal(timers.size, 1);
+    for (const expire of timers) expire();
+    assert.ok(!discord.classList.has('copy-source'));
+    assert.equal(notice.open, false);
+    assert.equal(status.textContent, '');
+    assert.equal(notice.textContent, '');
 });
 
-test('fallback light dismiss requires both ends of the gesture outside the card', () => {
-    const dialog = Object.assign(new EventTarget(), {
-        open: true,
-        getBoundingClientRect: () => ({ left: 20, top: 20, right: 200, bottom: 200 }),
-        close() { this.open = false; },
-    });
-    const document = {
-        querySelector: sel => sel === '#clipboard-dialog' ? dialog : null,
-        querySelectorAll: () => [],
-        getElementById: () => null,
-    };
-    runInNewContext(main, { document });
-    const send = (type, x) => dialog.dispatchEvent(Object.assign(new Event(type), { clientX: x, clientY: 50 }));
-    for (const [start, end] of [[100, 250], [10, 30], [30, 30]]) {
-        send('pointerdown', start);
-        send('click', end);
-        assert.equal(dialog.open, true);
-    }
-    send('pointerdown', 10);
-    send('click', 10);
-    assert.equal(dialog.open, false);
+test('stale clipboard prompts cannot steal focus or restore feedback after navigation', async () => {
+    const { contact, discord, panel, navigator, notice, window, timers } = setup({ popover: false });
+    const pending = Promise.withResolvers();
+    navigator.clipboard = { writeText: text => text === address ? pending.promise : Promise.resolve() };
+    contact.click();
+    discord.click();
+    pending.reject(new Error('denied'));
+    await setImmediate();
+    assert.equal(panel.hidden, true);
+    assert.equal(notice.textContent, 'Username copied');
+    discord.click();
+    window.dispatchEvent(new Event('pagehide'));
+    await setImmediate();
+    assert.equal(timers.size, 0);
+    assert.equal(notice.textContent, '');
+});
+
+test('manual copy keeps a partial selection and cleans up on light dismiss or a second click', async () => {
+    const { contact, discord, panel, content, window } = setup();
+    contact.click();
+    await setImmediate();
+    window.selected = 'mail';
+    content.click();
+    assert.equal(window.selected, 'mail');
+    window.selected = '';
+    content.click();
+    assert.equal(window.selected, address);
+
+    panel.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'closed' }));
+    assert.ok(panel.hidden);
+    assert.ok(!contact.classList.has('copy-source'));
+    discord.click();
+    await setImmediate();
+    assert.equal(window.selected, 'username');
+    discord.click();
+    await setImmediate();
+    assert.ok(panel.hidden);
+    assert.ok(!discord.classList.has('copy-source'));
+});
+
+test('scrolling the active contact off screen dismisses only its own manual panel', async () => {
+    const { contact, discord, panel, window } = setup();
+    contact.click();
+    await setImmediate();
+    assert.equal(window.observed, contact);
+    discord.click();
+    await setImmediate();
+    assert.equal(window.observed, discord);
+    window.intersect([{ target: contact, isIntersecting: false }]);
+    assert.equal(panel.hidden, false);
+    window.intersect([{ target: discord, isIntersecting: false }]);
+    assert.ok(panel.hidden);
+    assert.equal(window.observed, null);
+});
+
+test('without the Popover API, Escape returns focus and outside clicks dismiss the panel', async () => {
+    const { contact, discord, panel, document, window } = setup({ popover: false });
+    contact.click();
+    await setImmediate();
+    assert.equal(panel.hidden, false);
+    assert.equal(window.selected, address);
+    document.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+    assert.ok(panel.hidden);
+    assert.equal(document.activeElement, contact);
+
+    discord.click();
+    await setImmediate();
+    assert.equal(panel.hidden, false);
+    document.dispatchEvent(new Event('click'));
+    assert.ok(panel.hidden);
+    assert.ok(!discord.classList.has('copy-source'));
 });

@@ -3,6 +3,76 @@
    all come from style.css (also linked on these pages); this sheet adds only
    the list + long-form reading styles so / and /resume never download it. */
 
+/* Pair the selected card with its post using names derived from locale
+   and slug. Keep #page-title for the render-blocking link on every page. */
+@supports (view-transition-name: attr(data-vt type(<custom-ident>))) and (view-transition-class: post-title) {
+    @media screen and (prefers-reduced-motion: no-preference) {
+        /* Match the page backdrop only within the same language's blog. */
+        :root {
+            view-transition-name: attr(lang type(<custom-ident>));
+            view-transition-class: reading;
+        }
+
+        [data-vt] {
+            view-transition-name: attr(data-vt type(<custom-ident>));
+            view-transition-class: post-shell;
+        }
+
+        .article-card-title, .article-title {
+            view-transition-class: post-title;
+        }
+
+        ::view-transition-group(.post-shell),
+        ::view-transition-group(.post-title) {
+            animation-duration: 265ms;
+            animation-timing-function: cubic-bezier(.16, .85, .22, 1);
+        }
+
+        ::view-transition-new(.post-title) {
+            animation: title-in 265ms cubic-bezier(.16, .85, .22, 1) both;
+            transform-origin: left top;
+        }
+
+        :root:has(.articles-page) {
+            --reading-offset: -32px;
+        }
+
+        :root:has(.articles-page)::view-transition-new(.post-title) {
+            animation-name: title-out;
+        }
+
+        /* Keep the page fade on entry from outside this language's blog. */
+        ::view-transition-new(.post-shell),
+        :root::view-transition-new(.post-title):only-child,
+        ::view-transition-new(.reading):only-child {
+            animation: page-in 300ms ease both;
+        }
+
+        /* Wait for the heading to settle before revealing the prose and
+           other cards, so their text doesn't overlap the moving title. */
+        ::view-transition-new(.reading),
+        :root:has(.articles-page)::view-transition-new(.post-shell):only-child,
+        :root:has(.articles-page)::view-transition-new(.post-title):only-child {
+            animation: reading-in 300ms ease-out both;
+        }
+    }
+}
+
+@keyframes reading-in {
+    0%, 34% {
+        opacity: 0;
+        transform: translateY(var(--reading-offset, 32px));
+    }
+}
+
+@keyframes title-in {
+    from { transform: scale(0.75); }
+}
+
+@keyframes title-out {
+    from { transform: translateX(1.25rem) scale(0.96); }
+}
+
 /* --- Shared container spacing --- */
 .articles-container,
 .article-container {

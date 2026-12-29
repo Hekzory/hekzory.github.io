@@ -518,7 +518,8 @@ li {
 /* When tabbing through the page, leave room for a two-line suggestion
    below the focus ring. The footer itself always reserves its actual height. */
 html:has(.lang-banner) {
-    scroll-padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
+    --banner-space: calc(3rem + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: var(--banner-space);
 }
 
 /* Keep the suggestion next to the language switcher in the Tab order.
@@ -571,7 +572,8 @@ html:has(.lang-banner) {
     }
 }
 
-.lang-banner-dismiss {
+.lang-banner-dismiss,
+.close-btn {
     flex-shrink: 0;
     min-width: 40px;
     min-height: 40px;
@@ -630,7 +632,7 @@ html:has(.lang-banner) {
    gradient. Measured at 1440x900 with animations stopped: the home page
    rendered byte-identical with and without blur(10px), while every tile paid
    for its own compositor surface and blur pass. The blur stays where there
-   is content underneath: the language banner and the clipboard dialog. */
+   is content underneath: the language banner. */
 .tile {
     background: var(--glass);
     border: 1px solid var(--glass-border);
@@ -1214,93 +1216,165 @@ mark {
     }
 }
 
-/* --- Clipboard Dialog --- */
-html:has(.clipboard[open]) {
-    overflow: hidden;
+/* --- Contact copy feedback --- */
+#clipboard-status {
+    position: fixed;
+    clip-path: inset(50%);
 }
 
-.clipboard {
-    /* The dialog itself bounds the card so closedby="any" sees the backdrop. */
-    width: min(400px, 90vw);
-    max-height: calc(100dvh - 1rem);
-    overflow: auto;
-    overscroll-behavior: contain;
-    margin: auto;
-    background: var(--bg);
-    color: var(--fg);
-    border: 1px solid var(--primary);
+.copy-popup {
+    position: fixed;
+    inset: max(12px, env(safe-area-inset-top)) 0 auto;
+    margin: 0 auto;
+    max-width: calc(100vw - 24px);
+    z-index: 1010;
+    border: 1px solid color-mix(in srgb, var(--accent) 62%, var(--border));
     border-radius: var(--radius);
-    box-shadow: 0 0 40px color-mix(in srgb, var(--primary) 20%, transparent);
-
-    &::backdrop {
-        background: rgb(0 0 0 / 60%);
-        -webkit-backdrop-filter: blur(4px);
-        backdrop-filter: blur(4px);
-    }
+    background: var(--bg-dark);
+    box-shadow: var(--shadow);
+    color: var(--fg);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
 
     @media (prefers-reduced-motion: no-preference) {
-        opacity: 0;
-        transform: scale(0.95);
-        transition: opacity 0.2s, transform 0.2s, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
-
-        &[open] {
-            opacity: 1;
-            transform: none;
-
-            @starting-style {
-                opacity: 0;
-                transform: scale(0.95);
-            }
-        }
+        animation: page-in 0.15s ease-out;
     }
 }
 
-.dialog-header {
-    background: var(--surface-highlight);
-    padding: 4px 8px 4px 16px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    overflow-wrap: anywhere;
-}
+.copy-notice {
+    width: max-content;
+    padding: 10px 14px;
+    border-color: color-mix(in srgb, var(--success) 68%, var(--bg));
+    pointer-events: none;
+    user-select: none;
 
-.dialog-title {
-    color: var(--primary);
-    font-weight: bold;
-}
+    &:empty { display: none; }
 
-.close-btn {
-    min-width: 40px;
-    min-height: 40px;
-    background: none;
-    border: none;
-    color: var(--fg-dim);
-    font-size: 1.5rem;
-    cursor: pointer;
-    line-height: 1;
-
-    &:hover {
-        color: var(--error);
+    &::before {
+        content: "✓";
+        color: var(--success);
+        margin-right: 8px;
     }
 }
 
-.dialog-body {
-    padding: 24px;
-    text-align: center;
+#clipboard-panel {
+    width: 308px;
+    padding: 0 13px 13px;
+    background: color-mix(in srgb, var(--bg) 60%, var(--bg-dark));
+    box-shadow: 0 9px 28px #0008;
+    overflow: visible;
+
+    & header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--accent);
+        font-size: 0.8rem;
+    }
+
+    & .close-btn {
+        margin: 1px -10px 1px auto;
+        font-size: 1.3rem;
+        outline-offset: -4px;
+
+        &:hover { color: var(--error); }
+    }
 }
 
-.code-block {
+#clipboard-content {
+    padding: 10px 5px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
     background: var(--bg-dark);
-    padding: 12px;
-    border-radius: 4px;
-    border: 1px dashed var(--border);
-    margin-top: 12px;
     color: var(--success);
-    /* The body font is already monospace; a bare `monospace` here would swap
-       in a different system face for the one line that should match. */
-    font-family: inherit;
-    word-break: break-all;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    text-align: center;
+    cursor: text;
+
+    &::selection {
+        background: var(--accent);
+        color: var(--bg-dark);
+    }
+}
+
+.connection-item.copy-source[aria-expanded="true"] {
+    --brand-color: var(--accent);
+    box-shadow: none;
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, var(--bg));
+
+    & .conn-label { color: var(--accent); }
+}
+
+/* Span the viewport for edge contacts. Without CSS anchors both popups
+   stay centred near the top, with no arrow pointing to an unrelated item. */
+@supports (position-area: top span-all) and (justify-self: anchor-center) {
+    .copy-source { anchor-name: --contact; }
+
+    .copy-popup {
+        inset: auto;
+        margin: 2px 12px 10px;
+        position-anchor: --contact;
+        position-visibility: anchors-visible;
+        position-area: top span-all;
+        position-try-fallbacks: --below, --compact;
+        justify-self: anchor-center;
+    }
+
+    body:has(.copy-source[data-brand="email"]) .copy-popup {
+        position-area: bottom span-all;
+        margin: 10px 12px var(--banner-space, 2px);
+        position-try-fallbacks: --above, --compact;
+    }
+
+    /* The language banner only occupies space below the contact. Flipping
+       margins would reserve that same space above it on short screens. */
+    @position-try --above {
+        position-area: top span-all;
+        margin: 2px 12px 10px;
+    }
+
+    @position-try --below {
+        position-area: bottom span-all;
+        margin: 10px 12px var(--banner-space, 2px);
+    }
+
+    /* If neither side fits in landscape, keep both controls in view. */
+    @position-try --compact {
+        position-area: span-all;
+        margin: 8px 12px calc(8px + var(--banner-space, 0px));
+        justify-self: anchor-center;
+        align-self: anchor-center;
+    }
+
+    #clipboard-panel { anchor-name: --panel; }
+
+    /* Pin a diamond to the closest edge, even when the panel flips.
+       Paint over its inner half with the panel background. */
+    #clipboard-panel::before, #clipboard-panel::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        background: inherit;
+    }
+
+    #clipboard-panel::before {
+        position: fixed;
+        position-anchor: --contact;
+        left: anchor(center);
+        top: clamp(anchor(--panel top), anchor(center), anchor(--panel bottom));
+        width: 10px;
+        height: 10px;
+        border: inherit;
+        transform: translate(-50%, -50%) rotate(45deg);
+    }
+
+    #clipboard-panel::after {
+        inset: 0;
+        border-radius: inherit;
+    }
 }
 
 /* One short sweep limits main-thread repaints. Moving the repeating 200%
@@ -1372,10 +1446,6 @@ html:has(.clipboard[open]) {
     .lang-banner, .terminal-tile {
         background: var(--bg-dark);
     }
-
-    .clipboard::backdrop {
-        background: var(--bg-dark);
-    }
 }
 
 /* Clock pulse on each minute change. main.js drops the class on animationend,
@@ -1406,7 +1476,7 @@ html:has(.clipboard[open]) {
    Paper gets dark ink on white: the palette tokens are swapped (the screen
    --fg is a pale lavender that vanishes on paper) and everything that only
    works on a screen goes — the bar with its clock and EN/RU switch, the
-   language banner, the terminal, the clipboard dialog, decorative banners,
+   language banner, the terminal, copy feedback, decorative banners,
    glows and animations. Backgrounds aren't printed by default, so nothing may
    depend on one: the gradient-clipped name gets a solid fill like under
    reduced motion. This block sits after the P3 upgrade on purpose, so its
@@ -1454,7 +1524,7 @@ html:has(.clipboard[open]) {
     .lang-banner,
     .terminal-tile,
     .terminal-toggle-tile,
-    .clipboard,
+    .copy-popup,
     .profile-banner {
         display: none !important;
     }

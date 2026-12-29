@@ -16,9 +16,9 @@
         "copy_email": "Copy Email",
         "copy_yandex": "Copy Yandex Email",
         "copy_discord": "Copy Discord Username",
-        "clipboard_title": "Clipboard Manager",
-        "clipboard_copied": "Copied to clipboard:",
-        "clipboard_manual": "Copy manually:",
+        "copied_address": "Address copied",
+        "copied_username": "Username copied",
+        "clipboard_manual": "Copy manually",
         "close": "Close"
     },
     "home": {

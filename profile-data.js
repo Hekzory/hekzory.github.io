@@ -19,16 +19,17 @@ export function profileContacts({ contacts }, email, t, resume) {
             return `<a href="${url}" class="connection-item" target="_blank" rel="me noopener" ${attrs}${print}>${content}</a>`;
         }
         const copy = esc(t("ui.copy_" + brand));
+        const copied = esc(t(contact.username ? "ui.copied_username" : "ui.copied_address"));
         if (contact.username) {
             const name = esc(contact.username);
-            return `<button type="button" class="connection-item contact-btn" ${attrs} data-content="${name}" aria-label="${copy}" hidden>${content}</button>` +
+            return `<button type="button" class="connection-item contact-btn" ${attrs} data-copied="${copied}" data-content="${name}" aria-label="${copy}" hidden>${content}</button>` +
                 `<span class="connection-item contact-fallback" data-brand="${esc(brand)}"><span class="conn-label">${label}: ${name}</span></span>`;
         }
         const address = brand === "email" ? email : contact.address;
         if (!address?.trim()) throw new Error(`[profile] missing address for ${brand}`);
         const value = esc(address);
         const print = resume ? ` data-print="${value}"` : "";
-        return `<a href="mailto:${value}" class="connection-item contact-btn" ${attrs} data-content="${value}" data-copy-label="${copy}"${print}>${content}</a>`;
+        return `<a href="mailto:${value}" class="connection-item contact-btn" ${attrs} data-copied="${copied}" data-content="${value}" data-copy-label="${copy}"${print}>${content}</a>`;
     }).join("");
 }
 
