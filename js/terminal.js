@@ -152,7 +152,7 @@ const createFileSystem = () => ({
                     'playlist.m3u': { type: 'file', content: '#EXTM3U\nlofi-beats/chill_morning.mp3\nsynthwave/neon_nights.mp3' }
                 }
             },
-            '.gitconfig': { type: 'file', content: '[user]\n    name = Oleg Tsvetkov\n    email = oleg@tsv.one\n\n[core]\n    editor = nvim' },
+            '.gitconfig': { type: 'file', content: `[user]\n    name = Oleg Tsvetkov\n    email = ${SYS.email}\n\n[core]\n    editor = nvim` },
             'README.md': { type: 'file', content: '# ~\n\nWelcome to my home directory.\nNothing to see here, just the usual Linux chaos.' }
         }
     }
@@ -331,7 +331,7 @@ const SCENARIOS = {
         commands: (ctx) => [
             { cmd: 'cat ~/.gitconfig' },
             { cmd: 'git config --global user.name', output: 'Oleg Tsvetkov' },
-            { cmd: 'git config --global user.email', output: 'oleg@tsv.one' }
+            { cmd: 'git config --global user.email', output: SYS.email }
         ]
     },
 
@@ -1105,6 +1105,7 @@ export function initTerminal(systemConfig) {
     if (!output || !terminalTile || !terminalToggleTile || !terminalCloseBtn) return () => { };
 
     let term;
+    let touchStartY = null;
     const narrowScreen = matchMedia('(max-width: 768px)');
 
     const openTerminal = () => {
@@ -1122,6 +1123,7 @@ export function initTerminal(systemConfig) {
     const closeTerminal = () => {
         if (terminalTile.inert) return;
 
+        touchStartY = null;
         const restoreFocus = terminalTile.contains(document.activeElement) || document.activeElement === document.body;
         term.reset();
         terminalTile.inert = true;
@@ -1146,15 +1148,19 @@ export function initTerminal(systemConfig) {
         if (e.key === 'Escape') closeTerminal();
     });
 
-    // Swipe to close
-    let touchStartY = 0;
-    terminalTile.addEventListener('touchstart', (e) => {
-        touchStartY = e.touches[0].clientY;
+    // A second finger anywhere on the page cancels the header swipe.
+    // Touch events keep their initial target even after leaving the header.
+    const header = terminalTile.querySelector('.terminal-header');
+    document.addEventListener('touchstart', (e) => {
+        if (terminalTile.inert) return;
+        touchStartY = e.touches.length === 1 && header.contains(e.target) && !terminalCloseBtn.contains(e.target)
+            ? e.touches[0].clientY : null;
     }, { passive: true });
 
-    terminalTile.addEventListener('touchend', (e) => {
-        const touchEndY = e.changedTouches[0].clientY;
-        if (touchEndY - touchStartY > 80) closeTerminal();
+    header.addEventListener('touchcancel', () => { touchStartY = null; }, { passive: true });
+    header.addEventListener('touchend', (e) => {
+        if (touchStartY !== null && !e.touches.length && e.changedTouches[0].clientY - touchStartY > 80) closeTerminal();
+        touchStartY = null;
     }, { passive: true });
 
     return openTerminal;

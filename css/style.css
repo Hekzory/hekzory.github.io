@@ -123,7 +123,8 @@ button {
 }
 
 .clock[hidden],
-.info-row[hidden] {
+.info-row[hidden],
+.contact-btn[hidden] {
     display: none;
 }
 
@@ -613,7 +614,8 @@ html:has(.lang-banner) {
     transition: border-color var(--duration) var(--ease), transform 0.2s var(--ease), opacity 0.4s var(--ease), filter 0.4s var(--ease);
     position: relative;
 
-    &:hover {
+    /* The fixed terminal must stay above the language banner on hover. */
+    &:not(.terminal-tile):hover {
         border-color: var(--primary);
         z-index: 10;
 
@@ -906,7 +908,7 @@ mark {
     gap: 10px;
 
     /* Make last odd item span full width for better balance */
-    & .connection-item:last-child:nth-child(odd) {
+    & .connection-item:last-child:nth-child(odd of :not([hidden])) {
         grid-column: 1 / -1;
     }
 
@@ -1062,6 +1064,11 @@ mark {
     letter-spacing: 0.03em;
     color: var(--fg-dim);
     transition: color 0.3s;
+}
+
+.contact-fallback {
+    cursor: text;
+    user-select: text;
 }
 
 /* Terminal Tile (Drawer). Only the shell lives here: it must sit offscreen from
@@ -1272,12 +1279,8 @@ mark {
     word-break: break-all;
 }
 
-/* Name Shimmer Effect (Subtle). Two sweeps after load, then it rests: a
-   background-position animation repaints on the main thread every frame (it
-   can't run on the compositor), so an infinite loop kept the page re-styling
-   ~60 times a second while idle. The rest frame (position 0) is the same as
-   every keyframe boundary (the image is 200% wide and repeats), so the stop is
-   seamless. */
+/* One short sweep limits main-thread repaints. Moving the repeating 200%
+   gradient by one full period leaves it exactly at its resting position. */
 .name-shimmer {
     position: relative;
     background: linear-gradient(90deg,
@@ -1290,7 +1293,7 @@ mark {
     background-clip: text;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
-    animation: shimmer 8s linear 2;
+    animation: shimmer 1.6s linear;
     padding-bottom: 4px;
     /* Prevent clipping */
     line-height: 1.2;
@@ -1315,12 +1318,8 @@ mark {
 }
 
 @keyframes shimmer {
-    0% {
-        background-position: 200% center;
-    }
-
-    100% {
-        background-position: -200% center;
+    to {
+        background-position: -200% 0;
     }
 }
 

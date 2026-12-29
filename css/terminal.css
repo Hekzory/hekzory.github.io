@@ -26,6 +26,8 @@ body:has(.terminal-tile.terminal-open) .grid-container > .tile:not(.terminal-til
 }
 
 .terminal-header {
+    /* A downward swipe on the handle closes the drawer. The log scrolls normally. */
+    touch-action: pan-x pinch-zoom;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -151,8 +153,9 @@ body:has(.terminal-tile.terminal-open) .grid-container > .tile:not(.terminal-til
     padding-left: 16px;
     margin-bottom: 6px;
     line-height: 1.5;
-    /* File paths */
-    word-break: break-word;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-height: 1lh;
 }
 
 /* Text Color Utilities */

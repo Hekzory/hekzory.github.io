@@ -2,12 +2,7 @@
 <html lang="en">
 
 <head>
-    <link rel="icon" href="/favicon.ico" sizes="48x48" />
-    <link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/site.webmanifest" />
-    <link rel="preload" href="/css/martianmono.woff2" as="font" type="font/woff2" crossorigin />
-    <link href="/css/style.css" rel="stylesheet" />
+    <load src="components/head-common.html" />
     <title>Hekzory ~ 404</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 </head>
@@ -54,12 +49,13 @@
                     </svg>
                     <span class="conn-label">{{t.nf.home}}</span>
                 </a>
-                <button class="connection-item contact-btn" data-content="{{author_email}}" title="{{t.nf.email}}">
+                <a href="mailto:{{author_email}}" class="connection-item contact-btn" data-content="{{author_email}}"
+                    data-copy-label="{{t.ui.copy_email}}" title="{{t.nf.email}}">
                     <svg class="conn-icon">
                         <use href="#i-ml"></use>
                     </svg>
                     <span class="conn-label">{{t.nf.email}}</span>
-                </button>
+                </a>
             </div>
         </article>
 

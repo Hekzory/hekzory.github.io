@@ -8,6 +8,7 @@ import { generateShells, loadPosts } from "./post-data.js";
 export function loadSiteData(root) {
     const read = (file) => JSON.parse(readFileSync(path.join(root, file), "utf8"));
     const meta = read("meta.json");
+    const profile = read("profile-data.json");
     const dictionaries = Object.fromEntries(LOCALES.map((locale) => [locale, read(`i18n/${locale}.json`)]));
     const posts = loadPosts(root);
     const shells = [...generateShells(root, posts)];
@@ -22,14 +23,14 @@ export function loadSiteData(root) {
             .map((name) => dir ? `${dir}/${name}` : name);
     }));
     const buildTime = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-    return { root, meta, dictionaries, posts, pages, buildTime };
+    return { root, meta, profile, dictionaries, posts, pages, buildTime };
 }
 
 // The dev server keeps its plugins between requests. Replace the snapshot
 // only after all inputs and route conflicts have been checked.
 export function refreshSiteData(site, file) {
     const rel = path.relative(site.root, file).replaceAll("\\", "/");
-    if (rel !== "meta.json" && !/^i18n\/[^/]+\.json$/.test(rel) &&
+    if (rel !== "meta.json" && rel !== "profile-data.json" && !/^i18n\/[^/]+\.json$/.test(rel) &&
         !/^articles\/[^/]+\.post\.json$/.test(rel) &&
         !/^(?:ru\/)?articles\/content\/[^/]+\.html$/.test(rel)) return false;
     Object.assign(site, loadSiteData(site.root));

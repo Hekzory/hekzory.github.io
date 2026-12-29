@@ -1,0 +1,20 @@
+{
+    "contacts": {
+        "telegram": { "label": "Telegram", "icon": "tg", "url": "https://t.me/hekzory" },
+        "github": { "label": "GitHub", "icon": "gh", "url": "https://github.com/hekzory" },
+        "vk": { "label": "VK", "icon": "vk", "url": "https://vk.com/hekzo" },
+        "steam": { "label": "Steam", "icon": "st", "url": "https://steamcommunity.com/id/hekzory/" },
+        "discord": { "label": "Discord", "icon": "ds", "username": "hekzory" },
+        "yandex": { "label": "Yandex", "icon": "ya", "address": "oleg-tsv@yandex.ru" },
+        "email": { "label": "Email", "icon": "ml" },
+        "orcid": { "label": "ORCID", "url": "https://orcid.org/0009-0007-1432-8604" }
+    },
+    "skills": {
+        "languages": ["Python", "Go", "SQL"],
+        "devops": ["Docker", "Podman", "Jenkins", "GitLab CI/CD", "TeamCity", "Kubernetes"],
+        "infra": ["Consul Service Mesh", "Nginx", "Kafka", "Linux"],
+        "testing": ["pytest", "Unit Testing", "Integration Testing"],
+        "databases": ["MySQL", "PostgreSQL", "ClickHouse", "Redis"],
+        "monitoring": ["Grafana", "Prometheus", "Redash"]
+    }
+}

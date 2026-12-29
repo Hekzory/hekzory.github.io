@@ -2,12 +2,7 @@
 <html lang="en">
 
 <head>
-    <link rel="icon" href="/favicon.ico" sizes="48x48" />
-    <link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/site.webmanifest" />
-    <link rel="preload" href="/css/martianmono.woff2" as="font" type="font/woff2" crossorigin />
-    <link href="/css/style.css" rel="stylesheet" />
+    <load src="components/head-common.html" />
     <link href="/css/resume.css" rel="stylesheet" />
     <title>Oleg Tsvetkov | Resume | Software Engineer</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -30,11 +25,7 @@
                 <div class="profile-banner"></div>
                 <div class="profile-content">
                     <div class="profile-image-container">
-                        <img src="/profile-400.webp"
-                            srcset="/profile-200.webp 200w, /profile-300.webp 300w, /profile-400.webp 400w"
-                            sizes="(max-width: 1024px) 110px, 190px"
-                            fetchpriority="high" alt="{{t.person.name}}" class="profile-img"
-                            width="200" height="200" loading="eager" />
+                        <load src="components/profile-image.html" class="profile-img" />
                     </div>
                     <div class="profile-details">
                         <h1 id="page-title" class="name-shimmer">{{t.person.name}}</h1>
@@ -42,18 +33,7 @@
                         <p class="location">📍 {{t.home.location}}</p>
                         <p class="resume-doc-label">{{t.resume.doc_label}}</p>
                         <div class="profile-contact">
-                            <a href="https://github.com/hekzory/" class="connection-item" target="_blank" rel="me noopener" title="GitHub" aria-label="GitHub" data-brand="github" data-print="github.com/hekzory">
-                                <svg class="conn-icon"><use href="#i-gh"></use></svg>
-                                <span class="conn-label">GitHub</span>
-                            </a>
-                            <a href="https://t.me/hekzory" class="connection-item" target="_blank" rel="me noopener" title="Telegram" aria-label="Telegram" data-brand="telegram" data-print="t.me/hekzory">
-                                <svg class="conn-icon"><use href="#i-tg"></use></svg>
-                                <span class="conn-label">Telegram</span>
-                            </a>
-                            <button class="connection-item contact-btn" data-content="{{author_email}}" title="Email" aria-label="{{t.ui.copy_email}}" data-brand="email" data-print="{{author_email}}">
-                                <svg class="conn-icon"><use href="#i-ml"></use></svg>
-                                <span class="conn-label">Email</span>
-                            </button>
+                            {{profile_contacts}}
                             <!-- Paper only: the one link a reader of a printout can actually type. -->
                             <a href="{{canonical}}" class="connection-item print-only">tsv.one{{base}}/resume</a>
                         </div>
@@ -190,59 +170,7 @@
                 </div>
                 <div class="tile-content">
                     <div class="skills-grid">
-                        <div class="skill-category">
-                            <h3 class="skill-category-title">{{t.resume.cat.languages}}</h3>
-                            <div class="skill-tags">
-                                <span class="skill-tag">Python</span>
-                                <span class="skill-tag">Go</span>
-                                <span class="skill-tag">SQL</span>
-                            </div>
-                        </div>
-                        <div class="skill-category">
-                            <h3 class="skill-category-title">{{t.resume.cat.devops}}</h3>
-                            <div class="skill-tags">
-                                <span class="skill-tag">Docker</span>
-                                <span class="skill-tag">Podman</span>
-                                <span class="skill-tag">Jenkins</span>
-                                <span class="skill-tag">GitLab CI/CD</span>
-                                <span class="skill-tag">TeamCity</span>
-                                <span class="skill-tag">Kubernetes</span>
-                            </div>
-                        </div>
-                        <div class="skill-category">
-                            <h3 class="skill-category-title">{{t.resume.cat.infra}}</h3>
-                            <div class="skill-tags">
-                                <span class="skill-tag">Consul Service Mesh</span>
-                                <span class="skill-tag">Nginx</span>
-                                <span class="skill-tag">Kafka</span>
-                                <span class="skill-tag">Linux</span>
-                            </div>
-                        </div>
-                        <div class="skill-category">
-                            <h3 class="skill-category-title">{{t.resume.cat.testing}}</h3>
-                            <div class="skill-tags">
-                                <span class="skill-tag">pytest</span>
-                                <span class="skill-tag">Unit Testing</span>
-                                <span class="skill-tag">Integration Testing</span>
-                            </div>
-                        </div>
-                        <div class="skill-category">
-                            <h3 class="skill-category-title">{{t.resume.cat.databases}}</h3>
-                            <div class="skill-tags">
-                                <span class="skill-tag">MySQL</span>
-                                <span class="skill-tag">PostgreSQL</span>
-                                <span class="skill-tag">ClickHouse</span>
-                                <span class="skill-tag">Redis</span>
-                            </div>
-                        </div>
-                        <div class="skill-category">
-                            <h3 class="skill-category-title">{{t.resume.cat.monitoring}}</h3>
-                            <div class="skill-tags">
-                                <span class="skill-tag">Grafana</span>
-                                <span class="skill-tag">Prometheus</span>
-                                <span class="skill-tag">Redash</span>
-                            </div>
-                        </div>
+                        {{skill_groups}}
                     </div>
                 </div>
             </section>

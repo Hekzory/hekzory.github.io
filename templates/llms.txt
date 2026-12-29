@@ -1,0 +1,36 @@
+# {{name}}
+
+> Personal website of {{name}} (handle: Hekzory), a Software Engineer at VK
+> (VK Ads, DevExp team) focused on DevOps, CI/CD, and infrastructure - Consul
+> service mesh, Python, Go, Docker. Based in Moscow, Russia. The site is
+> bilingual: English is the default at the root; Russian pages live under /ru/.
+
+## Pages
+
+- [Home]({{origin}}/): Profile, social links, and an interactive terminal.
+- [Resume]({{origin}}/resume): Work experience, technical skills, education, and languages.
+- [Articles]({{origin}}/articles/): Blog index - notes, write-ups, and breakdowns on infrastructure, DevOps, and development.
+
+## Articles
+
+{{articles}}
+
+## Feeds
+
+- Atom 1.0, full post content, one per language: {{origin}}/feed.xml (English) and {{origin}}/ru/feed.xml (Russian).
+
+## Languages
+
+- English is the default and lives at the root (e.g. /, /resume, /articles/, /articles/<slug>).
+- Russian pages live under /ru/ (e.g. /ru/, /ru/resume, /ru/articles/). An article may be published in only one language; use the article index for the language you want.
+- On indexable pages, hreflang lists only published versions; x-default points to English when available, otherwise Russian.
+
+## Links
+
+{{links}}
+- Email: {{email}}
+
+## Notes
+
+- This is a static personal website. There is no public API.
+- Structured data is embedded as JSON-LD on each page: schema.org Person/ProfilePage on home and resume, BlogPosting on article posts.

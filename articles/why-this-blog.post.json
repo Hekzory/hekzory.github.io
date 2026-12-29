@@ -21,6 +21,7 @@
         }
     },
     "en": {
+        "llmsDescription": "First post - who I am, what the blog is for, and why.",
         "title": "Why all this",
         "excerpt": "First post: who I am, what goes here, and why. No claim to be the final word.",
         "description": "First post: who I am, what goes here, and why. Notes, personal experience, and breakdowns of what I built, no claim to be the final word."
