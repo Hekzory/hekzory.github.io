@@ -29,7 +29,7 @@ body:has(.terminal-tile.terminal-open) .grid-container > .tile:not(.terminal-til
     /* A downward swipe on the handle closes the drawer. The log scrolls normally. */
     touch-action: pan-x pinch-zoom;
     display: flex;
-    justify-content: space-between;
+    gap: 8px;
     align-items: center;
     padding: 8px 16px;
     background: rgba(0, 0, 0, 0.3);
@@ -39,6 +39,22 @@ body:has(.terminal-tile.terminal-open) .grid-container > .tile:not(.terminal-til
 
     & h2 {
         font: inherit;
+        margin-inline-end: auto;
+    }
+
+    & button:not(.icon-btn) {
+        cursor: pointer;
+        min-height: 44px;
+        padding: 4px 12px;
+        border: 0;
+        border-radius: 4px;
+        font-size: 0.85rem;
+        color: var(--primary);
+        background: transparent;
+
+        &:hover {
+            background: var(--surface-highlight);
+        }
     }
 }
 
@@ -70,8 +86,11 @@ body:has(.terminal-tile.terminal-open) .grid-container > .tile:not(.terminal-til
     overflow-y: auto;
     /* Reaching the end of the log must not chain-scroll the page behind the drawer */
     overscroll-behavior: contain;
-    padding-bottom: 20px;
-    /* Space for the last line */
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+
+    &:focus-visible {
+        outline-offset: -3px;
+    }
 
     /* Terminal selection */
     & ::selection {
@@ -97,7 +116,11 @@ body:has(.terminal-tile.terminal-open) .grid-container > .tile:not(.terminal-til
 .cursor {
     color: var(--success);
     font-weight: bold;
-    animation: blink 1s step-end infinite;
+    animation: blink 1s step-end 4;
+}
+
+.terminal-output.paused .cursor {
+    animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {

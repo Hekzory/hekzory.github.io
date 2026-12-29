@@ -1,12 +1,23 @@
+<!-- A second /resume link points to the same URL as the menu. Keep both
+     conservative so hovering the menu cannot trigger its prerender. -->
 <script type="speculationrules">
     {
         "prerender": [
             {
-                "source": "document",
                 "where": {
                     "and": [
                         { "href_matches": "/*" },
-                        { "not": { "href_matches": "/*.xml" } }
+                        { "not": { "href_matches": "/*.xml" } },
+                        { "not": { "selector_matches": ".article-card a" } }
+                    ]
+                },
+                "eagerness": "conservative"
+            },
+            {
+                "where": {
+                    "and": [
+                        { "href_matches": "/*" },
+                        { "selector_matches": ".article-card a" }
                     ]
                 },
                 "eagerness": "moderate"

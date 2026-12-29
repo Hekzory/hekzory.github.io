@@ -23,7 +23,8 @@
                 <div class="article-meta"><time datetime="{{published}}">{{date}}</time></div>
             </header>
 
-            <div class="article-content">
+            <div class="article-content" data-copy="{{t.art.copy}}" data-copied="{{t.art.copied}}"
+                data-manual="{{t.art.manual}}">
                 <load src="{=$content}.html" />
             </div>
         </article>

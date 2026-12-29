@@ -42,3 +42,45 @@ export function catOutput(content, suffix) {
     const head = /^\| head -(\d+)$/.exec(suffix);
     return head ? content.split('\n').slice(0, Number(head[1])).join('\n') : content;
 }
+
+// Each script waits for just one delay at a time. If it expires during a
+// pause, hold that one step until Resume. Later delays start as usual.
+export class Playback {
+    #controller = new AbortController();
+    #paused = false;
+    #release;
+    signal = this.#controller.signal;
+
+    get paused() { return this.#paused; }
+
+    set paused(value) {
+        this.#paused = value;
+        if (!value) this.#release?.();
+    }
+
+    stop() {
+        this.#controller.abort();
+    }
+
+    wait(ms) {
+        const { signal } = this;
+        return new Promise((resolve, reject) => {
+            signal.throwIfAborted();
+            const finish = () => {
+                signal.removeEventListener('abort', cancel);
+                this.#release = null;
+                resolve();
+            };
+            const cancel = () => {
+                clearTimeout(timer);
+                this.#release = null;
+                reject(signal.reason);
+            };
+            const timer = setTimeout(() => {
+                if (this.paused) this.#release = finish;
+                else finish();
+            }, ms);
+            signal.addEventListener('abort', cancel, { once: true });
+        });
+    }
+}

@@ -37,6 +37,10 @@
         "resume_link": "View resume",
         "connections": "Connections",
         "terminal_open": "Open Terminal System",
+        "terminal_loading": "Loading terminal…",
+        "terminal_pause": "Pause",
+        "terminal_resume": "Resume",
+        "terminal_latest": "Jump to end",
         "terminal_reload": "Terminal unavailable. Reload page",
         "terminal_title": "Terminal",
         "terminal_close": "Close Terminal"
@@ -60,12 +64,16 @@
         "title": "Articles",
         "intro": "Notes, write-ups from personal experience, and breakdowns of what I have built - infrastructure, DevOps, development, and whatever else seems worth recording. Partly subjective.",
         "back": "← All articles",
+        "copy": "Copy code",
+        "copied": "Copied",
+        "manual": "Copy manually",
         "crumb_home": "Home",
         "feed": "Articles feed"
     },
     "resume": {
         "crumb": "Resume",
         "doc_label": "Resume / CV",
+        "print": "Print / PDF",
         "work": "Work Experience",
         "education": "Education",
         "skills": "Technical Skills",

@@ -1,6 +1,48 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { catOutput, moscowTime, selectEasterEgg, selectScenario, terminalPath } from "../js/terminal-program.js";
+import { Playback, catOutput, moscowTime, selectEasterEgg, selectScenario, terminalPath } from "../js/terminal-program.js";
+
+test("a long pause holds the current step without advancing subsequent delays", async t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const run = new Playback();
+    const output = [];
+    const script = (async () => {
+        for (const char of "abc") {
+            await run.wait(50);
+            output.push(char);
+        }
+    })();
+    t.mock.timers.tick(20);
+    run.paused = true;
+    t.mock.timers.tick(30000);
+    await Promise.resolve();
+    assert.deepEqual(output, []);
+    run.paused = false;
+    await Promise.resolve();
+    assert.deepEqual(output, ["a"]);
+    t.mock.timers.tick(49);
+    await Promise.resolve();
+    assert.deepEqual(output, ["a"]);
+    t.mock.timers.tick(1);
+    await Promise.resolve();
+    assert.deepEqual(output, ["a", "b"]);
+    t.mock.timers.tick(50);
+    await script;
+    assert.deepEqual(output, ["a", "b", "c"]);
+});
+
+test("closing the terminal cancels a delay both before and after its timer expires", async t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    for (const elapsed of [10, 100]) {
+        const run = new Playback();
+        const step = run.wait(50);
+        run.paused = true;
+        t.mock.timers.tick(elapsed);
+        run.stop();
+        await assert.rejects(step, { name: "AbortError" });
+        await assert.rejects(run.wait(10), { name: "AbortError" });
+    }
+});
 
 test("even a permanent match leaves ordinary terminal programs reachable", () => {
     const eggs = {
