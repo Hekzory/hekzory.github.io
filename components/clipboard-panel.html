@@ -1,0 +1,14 @@
+<div id="clipboard-status" role="status"></div>
+<div class="copy-popup copy-notice" popover="manual" aria-hidden="true"></div>
+<section id="clipboard-panel" class="copy-popup" popover="auto" hidden role="dialog"
+    aria-labelledby="clipboard-title" aria-describedby="clipboard-content">
+    <header>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="8" y="8" width="13" height="13" rx="2"/>
+            <path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/>
+        </svg>
+        <span id="clipboard-title">{{t.ui.clipboard_manual}}</span>
+        <button type="button" class="close-btn" aria-label="{{t.ui.close}}">×</button>
+    </header>
+    <div id="clipboard-content" tabindex="-1"></div>
+</section>
