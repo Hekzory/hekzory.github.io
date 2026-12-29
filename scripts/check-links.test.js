@@ -45,3 +45,18 @@ test("preview and manifest images must exist on this origin", () => {
     checkUrl("//tsv.one.example/icon.png", "site.webmanifest", true);
     assert.match(problems.join(), /must be on https:\/\/tsv.one/);
 });
+
+test("large social cards have a shared local image, dimensions and alternative text", () => {
+    const card = '<meta name="twitter:card" content="summary_large_image">';
+    const image = '<meta property="og:image" content="https://tsv.one/image.webp">';
+    const meta = card + image + '<meta name="twitter:image" content="https://tsv.one/image.webp">' +
+        '<meta property="og:image:alt" content="Обложка"><meta name="twitter:image:alt" content="Обложка">' +
+        '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">';
+    assert.deepEqual(check(meta), []);
+    assert.deepEqual(check('<meta name="twitter:card" content="summary">'), []);
+    assert.match(check(card).join(), /matching absolute/);
+    assert.match(check(meta.replace("1200", "0")).join(), /invalid og:image:width/);
+    assert.match(check(meta.replace("Обложка", "")).join(), /matching image descriptions/);
+    assert.match(check(meta.replaceAll("https:\/\/tsv.one", "")).join(), /matching absolute/);
+    assert.match(check(meta.replace("image.webp", "gone.webp")).join(), /missing gone.webp/);
+});

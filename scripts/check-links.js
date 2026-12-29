@@ -58,14 +58,26 @@ export function checkAlternates(rel, pairs, pages) {
 export function checkPageLinks(html, rel, pages, checkUrl, problems) {
     const canonical = [];
     const pairs = [];
+    const meta = new Map();
     for (const [, tag, attrs] of html.matchAll(/<(link|meta)\b([^>]*)>/g)) {
         const attr = Object.fromEntries(Array.from(attrs.matchAll(/\s([\w-]+)="([^"]*)"/g),
             ([, name, value]) => [name, value]));
         if (tag === "link" && attr.rel === "canonical") canonical.push(attr.href);
         if (tag === "link" && attr.rel === "alternate" && "hreflang" in attr) pairs.push([attr.hreflang, attr.href]);
-        if (tag === "meta" && attr.property === "og:image") {
-            if (!attr.content) problems.push(`${rel}: empty og:image`);
-            else checkUrl(attr.content, rel, true);
+        if (tag === "meta") meta.set(attr.property || attr.name, attr.content);
+    }
+    const image = meta.get("og:image");
+    if (image) checkUrl(image, rel, true);
+    else if (meta.has("og:image")) problems.push(`${rel}: empty og:image`);
+    if (meta.get("twitter:card") === "summary_large_image") {
+        if (!image?.startsWith(SITE_ORIGIN + "/") || image !== meta.get("twitter:image")) {
+            problems.push(`${rel}: large card requires matching absolute og:image and twitter:image URLs`);
+        }
+        if (!meta.get("og:image:alt")?.trim() || meta.get("og:image:alt") !== meta.get("twitter:image:alt")) {
+            problems.push(`${rel}: large card requires matching image descriptions`);
+        }
+        for (const key of ["og:image:width", "og:image:height"]) {
+            if (!/^[1-9]\d*$/.test(meta.get(key))) problems.push(`${rel}: invalid ${key}`);
         }
     }
     if (canonical.length !== 1 || canonical[0] !== abs(cleanUrl(rel))) {
