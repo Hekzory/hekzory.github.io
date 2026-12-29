@@ -13,8 +13,12 @@ const page = {
 
 test("profile pages share one localized person and only the resume has breadcrumbs", () => {
     const email = "test@example.org";
-    const home = profileJsonLd(page, false, email);
-    const resume = profileJsonLd({ ...page, canonical: page.canonical + "resume" }, true, email);
+    const profile = {
+        skills: { testing: [special] },
+        contacts: { site: { url: "https://example.org/" }, discord: { username: "someone" } },
+    };
+    const home = profileJsonLd(page, false, email, profile);
+    const resume = profileJsonLd({ ...page, canonical: page.canonical + "resume" }, true, email, profile);
     assert.doesNotMatch(home + resume, /[<\u2028\u2029]/);
     const byType = (json) => Object.fromEntries(JSON.parse(json)["@graph"].map((item) => [item["@type"], item]));
     const a = byType(home);
@@ -22,6 +26,9 @@ test("profile pages share one localized person and only the resume has breadcrum
     assert.deepEqual(a.Person, b.Person);
     assert.equal(a.Person.name, special);
     assert.equal(a.Person.email, email);
+    assert.deepEqual(a.Person.sameAs, ["https://example.org/"]);
+    assert.ok(a.Person.knowsAbout.includes(special));
+    assert.ok(a.Person.hasOccupation.skills.includes(special));
     assert.equal(a.ProfilePage.name, "schema.page_home");
     assert.equal(b.ProfilePage.name, "schema.page_resume");
     assert.equal(a.BreadcrumbList, undefined);

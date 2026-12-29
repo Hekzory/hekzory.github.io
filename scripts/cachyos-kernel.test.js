@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
 import { latestKernelRelease } from "../cachyos-kernel.js";
+
+beforeEach((t) => {
+    const saved = process.env.SKIP_CACHYOS;
+    delete process.env.SKIP_CACHYOS;
+    t.after(() => {
+        if (saved === undefined) delete process.env.SKIP_CACHYOS;
+        else process.env.SKIP_CACHYOS = saved;
+    });
+});
+
+test("SKIP_CACHYOS=1 uses the unversioned label without a request or retry", async (t) => {
+    const fetch = t.mock.method(globalThis, "fetch", () => packageResponse("7.4.1-3"));
+    const wait = t.mock.fn();
+    process.env.SKIP_CACHYOS = "1";
+    assert.equal(await latestKernelRelease({ wait }), "linux-cachyos");
+    assert.equal(fetch.mock.callCount(), 0);
+    assert.equal(wait.mock.callCount(), 0);
+    process.env.SKIP_CACHYOS = "0";
+    assert.equal(await latestKernelRelease({ wait }), "7.4.1-3-cachyos");
+});
 
 function packageResponse(version, name = "linux-cachyos") {
     return Response.json({ package: {

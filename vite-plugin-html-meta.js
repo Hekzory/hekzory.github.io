@@ -80,16 +80,17 @@ export default function htmlMetaPlugin(site, options = {}) {
             // fabricate one.
             const isHome = sib.clean === "/" || sib.clean === "/ru/";
             const postImage = post?.image?.src ? post.image : null;
-            const showImage = isHome || !!postImage || !!(pageName && metaData.pages?.[pageName]?.image);
+            const pageImage = pageName && metaData.pages?.[pageName]?.image;
+            const imageUrl = postImage ? abs(postImage.src) : isHome ? meta.image : pageImage;
 
             // Resolved card-image fields. A post's come from its record (src made
             // absolute, alt locale-resolved, falling back to the title); every other
             // page uses its page override, then the global default.
-            const imageUrl = postImage ? abs(postImage.src) : meta.image || metaData.image;
             const imageType = postImage?.type || meta.imageType || metaData.imageType;
             const imageWidth = postImage?.width || meta.imageWidth || metaData.imageWidth;
             const imageHeight = postImage?.height || meta.imageHeight || metaData.imageHeight;
-            const imageAlt = postImage ? pick(postImage.alt, locale) || pd.title : meta.imageAlt || metaData.imageAlt;
+            const imageAlt = postImage ? pick(postImage.alt, locale) || pd.title :
+                isHome ? meta.imageAlt : metaData.pages?.[pageName]?.imageAlt || meta.title;
 
             // Per-locale override (locales.ru.siteName: the name in Cyrillic, which
             // is what Russian-language search matches), else the global one.
@@ -169,7 +170,7 @@ export default function htmlMetaPlugin(site, options = {}) {
             // Refinements emitted only when defined so a card never ships
             // content="undefined"; dimensions/type let scrapers render the card
             // without first fetching the image.
-            if (showImage) {
+            if (imageUrl) {
                 property("og:image", imageUrl);
                 if (imageType) property("og:image:type", imageType);
                 if (imageWidth) property("og:image:width", imageWidth);
@@ -206,10 +207,10 @@ export default function htmlMetaPlugin(site, options = {}) {
             name("theme-color", meta.themeColor || metaData.themeColor);
 
             // Twitter card (uses same meta values by default)
-            name("twitter:card", meta.twitterCard || metaData.twitterCard || "summary_large_image");
+            name("twitter:card", imageUrl ? meta.twitterCard || "summary_large_image" : "summary");
             name("twitter:title", pageTitle);
             name("twitter:description", description);
-            if (showImage) {
+            if (imageUrl) {
                 name("twitter:image", imageUrl);
                 if (imageAlt) name("twitter:image:alt", imageAlt);
             }

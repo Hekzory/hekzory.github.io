@@ -20,7 +20,24 @@
             "ru": "Шесть привычных утилит, и все теперь одна команда uv. Не главная причина переезжать, но приятная."
         }
     },
+    "figure": {
+        "type": "table",
+        "title": { "en": "What uv replaces", "ru": "Что заменяет uv" },
+        "columns": [
+            { "label": { "en": "Before", "ru": "Было" }, "format": "code" },
+            { "label": { "en": "With uv", "ru": "С uv" }, "format": "code" }
+        ],
+        "rows": [
+            ["pip install", "uv pip install"],
+            ["pip-compile", "uv pip compile"],
+            [["virtualenv", "venv"], "uv venv"],
+            ["pyenv", "uv python"],
+            ["pipx", ["uvx", "uv tool"]],
+            ["twine", "uv publish"]
+        ]
+    },
     "en": {
+        "llmsDescription": "First-hand ~90 days running Astral's uv in production - five caveats (venv requirement, firewalled Python install, cache-lock timeouts, first-index, bytecode), each with the exact error and the fix.",
         "title": "uv in production: the speed is real, the integration isn't free",
         "excerpt": "Moved our tooling from pip to uv and lived with it in big tech for ~90 days. The speed is real; everything else is the reason why this article exists.",
         "description": "Astral's uv is ~10x faster than pip, but migrating surfaces non-obvious behavioral changes. Five production caveats, each with the error and the fix."

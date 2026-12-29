@@ -21,6 +21,37 @@ done
 [profile JSON-LD](../json-ld.js) and as the [Atom feed logo](../vite-plugin-feed.js)
 in both languages. The visible profile photos use the responsive variants above.
 
+## cards.html
+
+This template renders the four 1200×630 social previews for the English and
+Russian resume and articles indexes. It uses `profile.png` and the site's
+subset font. Keep the matching URLs and localized alt text in `meta.json`.
+
+To regenerate the JPEGs, run the following from the repository root with
+Python Playwright and Chromium available. These are optional authoring tools.
+The approved files were rendered with Playwright 1.62.0 and Chromium
+156.0.8078.79 on Linux. The script serves all three inputs in memory.
+
+```sh
+python3 - <<'PY'
+from shutil import which
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=which("chromium"))
+    page = browser.new_page(viewport={"width": 1200, "height": 630})
+    origin = "https://localhost/"
+    for source in ["assets-src/cards.html", "assets-src/profile.png", "css/martianmono.woff2"]:
+        page.route(origin + source, lambda route: route.fulfill(path=route.request.url.removeprefix(origin)))
+    page.goto(origin + "assets-src/cards.html")
+    page.evaluate("document.fonts.ready")
+    for card in page.locator("article").all():
+        name = card.get_attribute("id")
+        card.screenshot(path=f"public/{name}.jpg", quality=91)
+    browser.close()
+PY
+```
+
 ## martianmono.woff2
 
 The font master: Martian Mono SemiExpanded Regular (a **static** instance, no

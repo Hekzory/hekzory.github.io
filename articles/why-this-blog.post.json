@@ -20,7 +20,35 @@
             "ru": "Одна сборка этого самого сайта. Размер каждого файла - это то самое число, которое я всё пытаюсь уменьшить."
         }
     },
+    "figure": {
+        "type": "table",
+        "title": "pnpm run build",
+        "subtitle": { "en": "Vite v8.0.16 · 15 modules", "ru": "Vite v8.0.16 · 15 модулей" },
+        "columns": [
+            { "label": "dist/", "format": "path" },
+            { "label": "kB", "format": "number" },
+            { "label": "gzip, kB", "format": "number" }
+        ],
+        "rows": [
+            ["articles/index.html", "7.00", "2.50"],
+            ["ru/articles/index.html", "7.66", "2.78"],
+            ["articles/why-this-blog.html", "9.45", "3.60"],
+            ["ru/articles/why-this-blog.html", "11.28", "4.18"],
+            ["404.html", "11.82", "4.55"],
+            ["index.html", "15.12", "5.11"],
+            ["ru/index.html", "15.53", "5.42"],
+            ["assets/martianmono-Bm2uHmAJ.woff2", "16.90", "—"],
+            ["resume.html", "20.83", "6.65"],
+            ["ru/resume.html", "22.41", "7.32"],
+            ["assets/articles-s7hmcBDs.css", "2.57", "0.84"],
+            ["assets/main-CJotDA5z.css", "20.97", "5.30"],
+            ["assets/main-BYvMgcaB.js", "4.97", "2.11"],
+            ["assets/terminal-GVUimN04.js", "25.36", "8.78"]
+        ],
+        "footer": { "en": "✓ Built in 978 ms", "ru": "✓ Сборка за 978 мс" }
+    },
     "en": {
+        "llmsDescription": "First post - who I am, what the blog is for, and why.",
         "title": "Why all this",
         "excerpt": "First post: who I am, what goes here, and why. No claim to be the final word.",
         "description": "First post: who I am, what goes here, and why. Notes, personal experience, and breakdowns of what I built, no claim to be the final word."

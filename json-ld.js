@@ -18,7 +18,7 @@ function breadcrumb({ canonical, origin, base, t }, title) {
     };
 }
 
-export function profileJsonLd(page, resume, email) {
+export function profileJsonLd(page, resume, email, profile) {
     const { canonical, origin, locale, t } = page;
     const url = `${origin}/`;
     const name = t("person.name");
@@ -26,6 +26,7 @@ export function profileJsonLd(page, resume, email) {
     const website = { "@id": `${url}#website` };
     const person = { "@id": `${url}#person` };
     const image = { "@id": `${url}#primaryimage` };
+    const skills = ["DevOps", "CI/CD", ...Object.values(profile.skills).flat()];
     return jsonLd([
         {
             "@type": "WebSite",
@@ -59,7 +60,7 @@ export function profileJsonLd(page, resume, email) {
                 "@type": "Occupation",
                 name: t("home.role"),
                 occupationLocation: { "@type": "City", name: "Moscow" },
-                skills: "DevOps, CI/CD, Python, Go, Docker, Consul Service Mesh, Linux",
+                skills: skills.join(", "),
             },
             alumniOf: {
                 "@type": "CollegeOrUniversity",
@@ -73,19 +74,9 @@ export function profileJsonLd(page, resume, email) {
                 description: t("resume.edu.honors"),
             },
             address: { "@type": "PostalAddress", addressLocality: "Moscow", addressCountry: "RU" },
-            knowsAbout: [
-                "DevOps", "CI/CD", "Python", "Go", "SQL", "Docker", "Podman", "Jenkins", "GitLab CI/CD",
-                "TeamCity", "Consul Service Mesh", "Nginx", "Kafka", "Linux", "pytest", "PostgreSQL",
-                "ClickHouse", "Redis", "Grafana", "Prometheus",
-            ],
+            knowsAbout: skills,
             knowsLanguage: ["en", "ru"],
-            sameAs: [
-                "https://github.com/hekzory",
-                "https://orcid.org/0009-0007-1432-8604",
-                "https://vk.com/hekzo",
-                "https://t.me/hekzory",
-                "https://steamcommunity.com/id/hekzory/",
-            ],
+            sameAs: Object.values(profile.contacts).map((contact) => contact.url).filter(Boolean),
         },
         ...(resume ? [breadcrumb(page, t("resume.crumb"))] : []),
         {

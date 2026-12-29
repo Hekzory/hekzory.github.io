@@ -75,7 +75,8 @@ jobs:
         env:
           ALL: ${{ inputs.indexnow_all }}
         run: |
-          if [ "$ALL" = "true" ] || ! curl -sf --retry 2 "https://tsv.one/sitemap.xml?run=$GITHUB_RUN_ID" -o live-sitemap.xml; then
+          if [ "$ALL" = "true" ] || ! curl -fsS --connect-timeout 5 --max-time 10 --retry 2 --retry-max-time 25 \
+            "https://tsv.one/sitemap.xml?run=$GITHUB_RUN_ID" -o live-sitemap.xml; then
             rm -f live-sitemap.xml
           fi
           urls=$(node scripts/indexnow-urls.js live-sitemap.xml dist/sitemap.xml)
@@ -117,5 +118,5 @@ jobs:
           jq -nc --arg key "$key" --argjson urls "$URLS" \
             '{host: "tsv.one", key: $key, keyLocation: ("https://tsv.one/" + $key + ".txt"), urlList: $urls}' > indexnow.json
           echo "Submitting: $URLS"
-          curl -sS --fail-with-body -X POST https://api.indexnow.org/indexnow \
+          curl -sS --fail-with-body --connect-timeout 5 --max-time 15 -X POST https://api.indexnow.org/indexnow \
             -H 'Content-Type: application/json; charset=utf-8' --data @indexnow.json

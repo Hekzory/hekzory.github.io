@@ -3,6 +3,7 @@ import { localeOf, siblings, abs, availableLocales, SITE_ORIGIN } from "./i18n-p
 import { pageLastMod } from "./page-lastmod.js";
 import { esc, postSlug, postHtmlTokens, buildPostJsonLd, buildPostFigure, indexCards, indexItems } from "./post-data.js";
 import { profileJsonLd, indexJsonLd } from "./json-ld.js";
+import { profileContacts, skillGroups } from "./profile-data.js";
 import { buildBreadcrumb } from "./breadcrumb.js";
 import { latestKernelRelease } from "./cachyos-kernel.js";
 
@@ -95,8 +96,13 @@ export default function i18nFanoutPlugin(site) {
                     return value;
                 },
             };
+            const resume = sib.logical === "/resume";
+            if (html.includes("{{profile_contacts}}")) {
+                data.profile_contacts = profileContacts(site.profile, metaData.authorEmail, page.t, resume);
+            }
+            if (html.includes("{{skill_groups}}")) data.skill_groups = skillGroups(site.profile, page.t);
             if (html.includes("{{profile_ld}}")) {
-                data.profile_ld = profileJsonLd(page, sib.logical === "/resume", metaData.authorEmail);
+                data.profile_ld = profileJsonLd(page, resume, metaData.authorEmail, site.profile);
             }
             if (post) {
                 // <h1>/<time> get HTML-escaped strings; the whole BlogPosting +
@@ -118,8 +124,7 @@ export default function i18nFanoutPlugin(site) {
                     personName: page.t("person.name"),
                     modified,
                 });
-                // Optional in-body figure from the record (empty when no image);
-                // the prose places it via {{article_figure}}.
+                // Prose places the record's image or table via {{article_figure}}.
                 data.article_figure = buildPostFigure(post, locale);
             }
             // Articles index: the post cards + their JSON-LD ItemList are generated

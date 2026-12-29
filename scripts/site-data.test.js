@@ -15,6 +15,7 @@ test("dev reloads shared data and updates generated routes after a valid edit", 
         mkdirSync(join(root, dir), { recursive: true });
     }
     write("meta.json", { siteName: "Original" });
+    write("profile-data.json", { contacts: {}, skills: {} });
     write("i18n/en.json", {});
     write("i18n/ru.json", {});
     const site = loadSiteData(root);
@@ -55,6 +56,10 @@ test("dev reloads shared data and updates generated routes after a valid edit", 
     assert.ok(!existsSync(join(root, route)));
     update(route);
     assert.equal(send.mock.callCount(), 4);
+    write("profile-data.json", { contacts: {}, skills: { languages: ["Go"] } });
+    update("profile-data.json");
+    assert.deepEqual(site.profile.skills.languages, ["Go"]);
+    assert.equal(send.mock.callCount(), 5);
 });
 
 test("article cards and JSON-LD only list published translations in the same order", () => {

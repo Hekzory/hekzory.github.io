@@ -2,12 +2,7 @@
 <html lang="en">
 
 <head>
-    <link rel="icon" href="/favicon.ico" sizes="48x48" />
-    <link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/site.webmanifest" />
-    <link rel="preload" href="/css/martianmono.woff2" as="font" type="font/woff2" crossorigin />
-    <link href="/css/style.css" rel="stylesheet" />
+    <load src="components/head-common.html" />
     <link rel="alternate" type="application/atom+xml" title="{{t.art.feed}}" href="{{base}}/feed.xml" />
     <title>Hekzory ~ Home</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -28,11 +23,7 @@
             <div class="profile-banner"></div>
             <div class="profile-content">
                 <div class="profile-image-container">
-                    <img src="/profile-400.webp"
-                        srcset="/profile-200.webp 200w, /profile-300.webp 300w, /profile-400.webp 400w"
-                        sizes="(max-width: 1024px) 110px, 190px"
-                        fetchpriority="high" alt="{{t.person.name}}" class="profile-img u-photo"
-                        width="200" height="200" loading="eager" />
+                    <load src="components/profile-image.html" class="profile-img u-photo" />
                 </div>
                 <div class="profile-details">
                     <h1 id="page-title" class="name-shimmer p-name">{{t.person.name}}</h1>
@@ -62,56 +53,7 @@
                 <h2 class="tile-title">{{t.home.connections}}</h2>
             </div>
             <div class="tile-content connections-grid">
-                <!-- Social Links -->
-                <a href="https://t.me/hekzory" class="connection-item" target="_blank" rel="me noopener" title="Telegram" data-brand="telegram">
-                    <svg class="conn-icon">
-                        <use href="#i-tg"></use>
-                    </svg>
-                    <span class="conn-label">Telegram</span>
-                </a>
-                <a href="https://github.com/hekzory/" class="connection-item" target="_blank" rel="me noopener" title="GitHub"
-                    data-brand="github">
-                    <svg class="conn-icon">
-                        <use href="#i-gh"></use>
-                    </svg>
-                    <span class="conn-label">GitHub</span>
-                </a>
-                <a href="https://vk.com/hekzo" class="connection-item" target="_blank" rel="me noopener" title="VK" data-brand="vk">
-                    <svg class="conn-icon">
-                        <use href="#i-vk"></use>
-                    </svg>
-                    <span class="conn-label">VK</span>
-                </a>
-                <a href="https://steamcommunity.com/id/hekzory/" class="connection-item" target="_blank" rel="me noopener" title="Steam"
-                    data-brand="steam">
-                    <svg class="conn-icon">
-                        <use href="#i-st"></use>
-                    </svg>
-                    <span class="conn-label">Steam</span>
-                </a>
-
-                <!-- Contact Buttons -->
-                <button class="connection-item contact-btn" data-content="hekzory" title="Discord"
-                    aria-label="{{t.ui.copy_discord}}" data-brand="discord">
-                    <svg class="conn-icon">
-                        <use href="#i-ds"></use>
-                    </svg>
-                    <span class="conn-label">Discord</span>
-                </button>
-                <button class="connection-item contact-btn" data-content="oleg-tsv@yandex.ru" title="Yandex"
-                    aria-label="{{t.ui.copy_yandex}}" data-brand="yandex">
-                    <svg class="conn-icon">
-                        <use href="#i-ya"></use>
-                    </svg>
-                    <span class="conn-label">Yandex</span>
-                </button>
-                <button class="connection-item contact-btn" data-content="{{author_email}}" title="Email"
-                    aria-label="{{t.ui.copy_email}}" data-brand="email">
-                    <svg class="conn-icon">
-                        <use href="#i-ml"></use>
-                    </svg>
-                    <span class="conn-label">Email</span>
-                </button>
+                {{profile_contacts}}
             </div>
         </article>
 
