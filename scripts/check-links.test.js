@@ -36,6 +36,16 @@ test("canonical and language alternates must match the exact expected URLs", () 
     assert.match(check("", head.replace("tsv.one/articles/", "tsv.one/ru/articles/")).join(), /canonical/);
 });
 
+test("picture sources are checked even when the fallback image exists", () => {
+    const picture = `<picture>
+        <source type="image/avif" srcset="/small.avif 212w, /large.avif 318w">
+        <img src="/image.webp">
+    </picture>`;
+    const problems = check(picture).join();
+    assert.match(problems, /missing small.avif/);
+    assert.match(problems, /missing large.avif/);
+});
+
 test("preview and manifest images must exist on this origin", () => {
     assert.match(check('<meta property="og:image" content="https://tsv.one/gone.jpg">').join(), /missing gone.jpg/);
     const problems = [];

@@ -2,7 +2,7 @@ function group(type, path) {
     if (type === 'navigation') return 'document';
     if (/\/terminal(?:-[\w-]+)?\.(?:css|js)$/.test(path)) return 'terminal';
     if (path.endsWith('.woff2')) return 'font';
-    if (/\/profile-\d+\.webp$/.test(path)) return 'photo';
+    if (/\/profile-\d+\.(?:avif|webp)$/.test(path)) return 'photo';
     if (path.endsWith('.css')) return 'styles';
     if (path.endsWith('.js')) return 'JavaScript';
     return 'other';

@@ -6,9 +6,28 @@ web-sized files into `public/`.
 
 ## profile.png
 
-788×788 RGB master for the avatar. The three responsive variants the pages
-actually serve are derived from it, and always from *this* file — never from a
-smaller webp, which compounds compression artifacts:
+788×788 RGB master for the avatar. Generate AVIF and fallback WebP directly
+from this PNG to avoid compounding compression artifacts. The photo inside
+the frame is 106 CSS pixels wide up to 1024px and 186 above that. The 212
+and 318 variants match the smaller layout at 2× and 3×. Use the higher
+quality setting at 212 to retain fine detail against the downscaled 300px
+WebP. The 200 and 400 variants cover the other common densities.
+
+To regenerate the AVIF files, use ImageMagick and FFmpeg with libaom.
+
+```sh
+for n in 200 212 318 400; do
+    crf=20
+    if [ "$n" = 212 ]; then crf=16; fi
+    magick assets-src/profile.png -filter Lanczos -resize ${n}x${n} -strip png:- |
+        ffmpeg -v error -y -i pipe:0 -map_metadata -1 \
+            -vf scale=out_color_matrix=bt709:out_range=full:flags=lanczos+accurate_rnd+full_chroma_inp+full_chroma_int:out_h_chr_pos=128:out_v_chr_pos=128 \
+            -pix_fmt yuv420p -color_range pc -color_primaries bt709 -color_trc iec61966-2-1 -colorspace bt709 \
+            -c:v libaom-av1 -still-picture 1 -cpu-used 3 -crf "$crf" -threads 2 public/profile-$n.avif
+done
+```
+
+To regenerate the WebP files, use ImageMagick and cwebp.
 
 ```sh
 for n in 200 300 400; do
@@ -19,7 +38,7 @@ done
 
 `public/face.webp` (788×788) is the full-size avatar used by the
 [profile JSON-LD](../json-ld.js) and as the [Atom feed logo](../vite-plugin-feed.js)
-in both languages. The visible profile photos use the responsive variants above.
+in both languages.
 
 ## cards.html
 
