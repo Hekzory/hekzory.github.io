@@ -65,100 +65,93 @@
     }
 
     // --- Contact copy feedback ---
-    class ContactClipboard {
-        request = 0;
+    (() => {
+        const panel = $('#clipboard-panel');
+        if (!panel) return;
 
-        constructor() {
-            this.$panel = $('#clipboard-panel');
-            if (!this.$panel) return;
+        const value = document.getElementById('clipboard-content');
+        const status = document.getElementById('clipboard-status');
+        const notice = $('.copy-notice');
+        let source, observer, timer, sequence = 0;
+        window.addEventListener('pagehide', () => {
+            sequence++;
+            hideFeedback();
+        });
 
-            this.$content = document.getElementById('clipboard-content');
-            this.$status = document.getElementById('clipboard-status');
-            this.$notice = $('.copy-notice');
-            window.addEventListener('pagehide', () => {
-                this.request++;
-                this.hideFeedback();
+        const close = () => {
+            const trigger = source;
+            hideFeedback();
+            trigger?.focus({ preventScroll: true });
+        };
+        panel.querySelector('.close-btn').addEventListener('click', close);
+        // A click on selected text can collapse it after the click event.
+        // Re-select on the next frame, preserving any partial drag selection.
+        value.addEventListener('click', () => requestAnimationFrame(() => {
+            const selection = window.getSelection();
+            if (!panel.hidden && selection?.isCollapsed) selection.selectAllChildren(value);
+        }));
+        if (panel.showPopover) {
+            // Native light dismiss can precede the very click that closed it.
+            // Keep the source until toggle so a second click won't reopen it.
+            panel.addEventListener('toggle', e => {
+                if (e.newState === 'closed' && !panel.hidden) hideFeedback();
             });
-            this.setupEvents();
-        }
-
-        setupEvents() {
-            const panel = this.$panel;
-            const close = () => {
-                const source = this.source;
-                this.hideFeedback();
-                source?.focus({ preventScroll: true });
-            };
-            panel.querySelector('.close-btn').addEventListener('click', close);
-            // A click on selected text can collapse it after the click event.
-            // Re-select on the next frame, preserving any partial drag selection.
-            this.$content.addEventListener('click', () => requestAnimationFrame(() => {
-                const selection = window.getSelection();
-                if (!panel.hidden && selection?.isCollapsed) selection.selectAllChildren(this.$content);
-            }));
-            if (panel.showPopover) {
-                // Native light dismiss can precede the very click that closed it.
-                // Keep the source until toggle so a second click won't reopen it.
-                panel.addEventListener('toggle', e => {
-                    if (e.newState === 'closed' && !panel.hidden) this.hideFeedback();
-                });
-            } else {
-                document.addEventListener('keydown', e => {
-                    if (!panel.hidden && e.key === 'Escape') close();
-                });
-                document.addEventListener('click', e => {
-                    if (!panel.hidden && !panel.contains(e.target) && !this.source.contains(e.target)) {
-                        this.hideFeedback();
-                    }
-                });
-            }
-
-            // Until this module runs, mailto links and selectable text work on their own.
-            for (const btn of document.querySelectorAll('.contact-btn')) {
-                const { copyLabel } = btn.dataset;
-                if (copyLabel) {
-                    // Mail links now act as copy buttons. Enter already activates
-                    // a link, but Space would otherwise just scroll the page.
-                    btn.setAttribute('aria-label', copyLabel);
-                    btn.setAttribute('role', 'button');
-                    btn.addEventListener('keydown', (e) => {
-                        if (e.key === ' ') e.preventDefault();
-                    });
-                    btn.addEventListener('keyup', (e) => {
-                        if (e.key === ' ') btn.click();
-                    });
+        } else {
+            document.addEventListener('keydown', e => {
+                if (!panel.hidden && e.key === 'Escape') close();
+            });
+            document.addEventListener('click', e => {
+                if (!panel.hidden && !panel.contains(e.target) && !source.contains(e.target)) {
+                    hideFeedback();
                 }
-                btn.addEventListener('click', (e) => {
-                    if (btn.href && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) return;
-                    e.preventDefault();
-                    if (btn === this.source && !panel.hidden) close();
-                    else this.copyToClipboard(btn);
+            });
+        }
+
+        // Until this module runs, mailto links and selectable text work on their own.
+        for (const btn of document.querySelectorAll('.contact-btn')) {
+            const { copyLabel } = btn.dataset;
+            if (copyLabel) {
+                // Mail links now act as copy buttons. Enter already activates
+                // a link, but Space would otherwise just scroll the page.
+                btn.setAttribute('aria-label', copyLabel);
+                btn.setAttribute('role', 'button');
+                btn.addEventListener('keydown', (e) => {
+                    if (e.key === ' ') e.preventDefault();
                 });
-                btn.hidden = false;
+                btn.addEventListener('keyup', (e) => {
+                    if (e.key === ' ') btn.click();
+                });
             }
-            for (const fallback of document.querySelectorAll('.contact-fallback')) fallback.remove();
+            btn.addEventListener('click', (e) => {
+                if (btn.href && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) return;
+                e.preventDefault();
+                if (btn === source && !panel.hidden) close();
+                else copyToClipboard(btn);
+            });
+            btn.hidden = false;
         }
+        for (const fallback of document.querySelectorAll('.contact-fallback')) fallback.remove();
 
-        hideFeedback() {
-            if (!this.source) return;
-            if (!this.$panel.hidden) {
-                this.observer.disconnect();
-                this.$panel.hidePopover?.();
-                this.$panel.hidden = true;
-                this.source.removeAttribute('aria-expanded');
+        function hideFeedback() {
+            if (!source) return;
+            if (!panel.hidden) {
+                observer.disconnect();
+                panel.hidePopover?.();
+                panel.hidden = true;
+                source.removeAttribute('aria-expanded');
             } else {
-                clearTimeout(this.timer);
-                this.$notice.hidePopover?.();
-                this.$notice.textContent = this.$status.textContent = '';
+                clearTimeout(timer);
+                notice.hidePopover?.();
+                notice.textContent = status.textContent = '';
             }
-            this.source.classList.remove('copy-source');
-            this.source = null;
+            source.classList.remove('copy-source');
+            source = null;
         }
 
-        async copyToClipboard(btn) {
+        async function copyToClipboard(btn) {
             const { content, copied } = btn.dataset;
-            const request = ++this.request;
-            this.hideFeedback();
+            const request = ++sequence;
+            hideFeedback();
             let manual = false;
             try {
                 await navigator.clipboard.writeText(content);
@@ -166,37 +159,35 @@
                 manual = true;
             }
             // An older permission prompt must not take focus after a later click.
-            if (request !== this.request) return;
-            this.source = btn;
+            if (request !== sequence) return;
+            source = btn;
             btn.classList.add('copy-source');
 
             if (manual) {
                 btn.setAttribute('aria-expanded', 'true');
-                this.$content.textContent = content;
-                this.$panel.hidden = false;
-                this.$panel.showPopover?.({ source: btn });
+                value.textContent = content;
+                panel.hidden = false;
+                panel.showPopover?.({ source: btn });
                 // Scrolling the root can leave part of a popover on screen.
-                this.observer ??= new IntersectionObserver(entries => {
+                observer ??= new IntersectionObserver(entries => {
                     for (const entry of entries) {
-                        if (!entry.isIntersecting && entry.target === this.source && !this.$panel.hidden) {
-                            this.hideFeedback();
+                        if (!entry.isIntersecting && entry.target === source && !panel.hidden) {
+                            hideFeedback();
                         }
                     }
                 });
-                this.observer.observe(btn);
-                this.$content.focus({ preventScroll: true });
-                window.getSelection()?.selectAllChildren(this.$content);
+                observer.observe(btn);
+                value.focus({ preventScroll: true });
+                window.getSelection()?.selectAllChildren(value);
                 return;
             }
 
             // Keep the live region mounted even when the visual popover is closed.
-            this.$status.textContent = this.$notice.textContent = copied;
-            this.$notice.showPopover?.();
-            this.timer = setTimeout(() => this.hideFeedback(), 2350);
+            status.textContent = notice.textContent = copied;
+            notice.showPopover?.();
+            timer = setTimeout(hideFeedback, 2350);
         }
-    }
-
-    new ContactClipboard();
+    })();
 
     // --- Language preference: persist switcher choice + suggest a better match ---
     // Remember an explicit choice and, on a first visit whose browser language

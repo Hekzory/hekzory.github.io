@@ -55,11 +55,15 @@ function setup({ popover = true } = {}) {
         observe(target) { window.observed = target; }
         disconnect() { window.observed = null; }
     }
-    const timers = new Set();
+    const timers = new Map();
     runInNewContext(main, {
         document, navigator, window, IntersectionObserver, requestAnimationFrame: fn => fn(),
-        setTimeout(fn) { timers.add(fn); return fn; },
-        clearTimeout(fn) { timers.delete(fn); },
+        setTimeout(fn) {
+            const id = Symbol();
+            timers.set(id, fn);
+            return id;
+        },
+        clearTimeout(id) { timers.delete(id); },
     });
     return { contact, discord, panel, content, close, status, notice, navigator, window, document, timers };
 }
@@ -114,7 +118,7 @@ test('successful copies announce only the latest result and keep the manual pane
     assert.equal(status.textContent, notice.textContent);
     assert.ok(!contact.classList.has('copy-source'));
     assert.equal(timers.size, 1);
-    for (const expire of timers) expire();
+    for (const expire of timers.values()) expire();
     assert.ok(!discord.classList.has('copy-source'));
     assert.equal(notice.open, false);
     assert.equal(status.textContent, '');
@@ -136,6 +140,29 @@ test('stale clipboard prompts cannot steal focus or restore feedback after navig
     await setImmediate();
     assert.equal(timers.size, 0);
     assert.equal(notice.textContent, '');
+});
+
+test('a late success cannot replace the newer manual selection', async () => {
+    const { contact, discord, panel, content, navigator, window, document, status, timers } = setup();
+    const pending = Promise.withResolvers();
+    navigator.clipboard = { writeText: text => text === address ? pending.promise : Promise.reject(new Error('denied')) };
+    contact.click();
+    discord.click();
+    await setImmediate();
+    pending.resolve();
+    await setImmediate();
+    assert.equal(panel.open, true);
+    assert.equal(document.activeElement, content);
+    assert.equal(window.selected, 'username');
+    assert.equal(status.textContent, '');
+    assert.equal(timers.size, 0);
+    assert.ok(!contact.classList.has('copy-source'));
+
+    window.dispatchEvent(new Event('pagehide'));
+    assert.equal(panel.open, false);
+    assert.equal(window.observed, null);
+    assert.equal(discord['aria-expanded'], undefined);
+    assert.ok(!discord.classList.has('copy-source'));
 });
 
 test('manual copy keeps a partial selection and cleans up on light dismiss or a second click', async () => {
