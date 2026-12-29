@@ -99,22 +99,90 @@ export function postHtmlTokens(record, locale) {
     };
 }
 
-// The in-body <figure> for a post, built from the record's optional `image`
-// (single-sourced with the og:image + JSON-LD ImageObject). Emitted where the
-// prose drops the {{article_figure}} token, so the author controls placement;
-// "" for a post without an image. alt/caption are locale-resolved; src/alt/
-// caption are HTML-escaped, and width/height (from the record) curb upscaling and
-// reserve space (no layout shift). loading=lazy since figures sit below the fold.
-export function buildPostFigure(record, locale) {
-    const img = record.image;
-    if (!img || !img.src) return "";
+// The same prose slot and caption work for a plain image or a data table.
+// Resolve only the requested language here: lastmod also compares this view
+// across historical records, without running today's validation on old data.
+export function postFigureData(record, locale) {
+    const { figure, image } = record;
+    const local = (value) => pick(value, locale);
+    const caption = local(figure?.caption ?? image?.caption);
+    if (figure?.type !== "table") {
+        return image?.src ? { type: "image", caption } : null;
+    }
+    const list = (value) => Array.isArray(value) ? value : [];
+    return {
+        type: "table", caption,
+        title: local(figure.title),
+        subtitle: local(figure.subtitle),
+        footer: local(figure.footer),
+        columns: list(figure.columns).map((col) => ({ label: local(col?.label), format: col?.format ?? "text" })),
+        rows: list(figure.rows).map((row) => list(row).map(local)),
+    };
+}
+
+function validateFigure(record, locale) {
+    const fail = (message) => { throw new Error(`[posts] ${record.slug}.post.json: ${locale} figure: ${message}`); };
+    if (!["image", "table"].includes(record.figure.type)) fail("expected image or table");
+    const fig = postFigureData(record, locale);
+    if (!fig) fail("missing image.src");
+    const text = (v) => typeof v === "string" && v.trim();
+    if (fig.caption != null && !text(fig.caption)) fail("invalid caption");
+    if (fig.type === "image") return;
+    if (!text(fig.title)) fail("missing table title");
+    for (const key of ["subtitle", "footer"]) {
+        if (fig[key] != null && !text(fig[key])) fail(`invalid ${key}`);
+    }
+    if (!fig.columns.length || !fig.rows.length) fail("expected columns and rows");
+    for (const { label, format } of fig.columns) {
+        if (!text(label) || !["text", "number", "path", "code"].includes(format)) fail("invalid column label or format");
+    }
+    for (const [i, row] of fig.rows.entries()) {
+        if (row.length !== fig.columns.length) fail(`row ${i + 1} must have ${fig.columns.length} cells`);
+        row.forEach((cell, j) => {
+            if (text(cell) || Number.isFinite(cell)) return;
+            if (fig.columns[j].format === "code" && Array.isArray(cell) && cell.length && cell.every(text)) return;
+            fail(`invalid cell in row ${i + 1}, column ${j + 1}`);
+        });
+    }
+}
+
+function tableHtml({ title, subtitle, columns, rows, footer }) {
+    const cell = (value, { format }) => {
+        if (format === "code") {
+            const commands = Array.isArray(value) ? value : [value];
+            return commands.map((cmd) => `<code>${esc(cmd)}</code>`).join(" · ");
+        }
+        if (format === "path") return esc(value).replaceAll("/", "/<wbr>");
+        return esc(value);
+    };
+    const headers = columns.map(({ label, format }) =>
+        `<th scope="col" class="${esc(format)}">${esc(label)}</th>`
+    ).join("");
+    const body = rows.map((row) => "<tr>" + row.map((value, i) =>
+        `<td class="${esc(columns[i].format)}">${cell(value, columns[i])}</td>`
+    ).join("") + "</tr>").join("");
+    return (
+        `<div class="figure-table"><table>` +
+        `<caption>${esc(title)}${subtitle ? ` <small>${esc(subtitle)}</small>` : ""}</caption>` +
+        `<thead><tr>${headers}</tr></thead><tbody>${body}</tbody>` +
+        (footer ? `<tfoot><tr><td colspan="${columns.length}">${esc(footer)}</td></tr></tfoot>` : "") +
+        `</table></div>`
+    );
+}
+
+function imageHtml(img, locale) {
     const alt = pick(img.alt, locale) ?? "";
-    const caption = pick(img.caption, locale);
     const dim = (k) => (img[k] ? ` ${k}="${esc(img[k])}"` : "");
+    return `<img src="${esc(img.src)}"${dim("width")}${dim("height")} alt="${esc(alt)}" loading="lazy" decoding="async" />`;
+}
+
+export function buildPostFigure(record, locale) {
+    const fig = postFigureData(record, locale);
+    if (!fig) return "";
     return (
         `<figure class="article-figure">` +
-        `<img src="${esc(img.src)}"${dim("width")}${dim("height")} alt="${esc(alt)}" loading="lazy" decoding="async" />` +
-        (caption ? `<figcaption>${esc(caption)}</figcaption>` : "") +
+        (fig.type === "table" ? tableHtml(fig) : imageHtml(record.image, locale)) +
+        (fig.caption ? `<figcaption>${esc(fig.caption)}</figcaption>` : "") +
         `</figure>`
     );
 }
@@ -182,7 +250,7 @@ export function buildPostJsonLd({ record, locale, canonical, origin, base, blogN
     // names its author in Cyrillic like the rest of the ru/ tree.
     const person = { "@type": "Person", "@id": `${origin}/#person`, name: personName };
     // Optional article image as an ImageObject (absolute url), single-sourced with
-    // the og:image and the in-body <figure> from the same record.image.
+    // og:image even when the article itself renders a table.
     const imageObj = record.image?.src
         ? {
               "@type": "ImageObject",
@@ -261,6 +329,7 @@ export function generateShells(root, posts = loadPosts(root)) {
                     throw new Error(`[posts] ${slug}.post.json: missing ${locale}.${field}`);
                 }
             }
+            if (record.figure != null) validateFigure(record, locale);
             routes.set(`${dir}/${slug}.html`, shell(content));
         }
         if (routes.size === before) throw new Error(`[posts] ${slug}: no prose found in either locale`);

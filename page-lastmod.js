@@ -22,7 +22,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { LOCALES, localeOf } from "./i18n-paths.js";
 import { pageKey, pick } from "./meta-resolve.js";
-import { postSlug, postLocaleData } from "./post-data.js";
+import { postSlug, postLocaleData, postFigureData } from "./post-data.js";
 import { resumeContacts } from "./profile-data.js";
 import { expandLoads } from "./vite-plugin-html-inject.js";
 
@@ -166,12 +166,13 @@ function postViews(record, locale) {
     if (!record?.[locale]) return {};
     const { title, excerpt, description, datePublished, section, tags } = postLocaleData(record, locale);
     const img = record.image;
-    const image = img?.src && [img.src, img.width, img.height, img.type, pick(img.alt, locale), pick(img.caption, locale)];
+    const image = img?.src && [img.src, img.width, img.height, img.type, pick(img.alt, locale)];
+    const figure = postFigureData(record, locale);
     // Adding or removing a translation also changes the remaining page's alternates.
     const languages = LOCALES.filter((lang) => record[lang]);
     return {
         card: JSON.stringify([title, datePublished, excerpt]),
-        article: JSON.stringify([title, datePublished, description, section, tags, image, languages]),
+        article: JSON.stringify([title, datePublished, description, section, tags, image, figure, languages]),
     };
 }
 

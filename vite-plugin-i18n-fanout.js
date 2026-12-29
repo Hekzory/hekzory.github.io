@@ -124,8 +124,7 @@ export default function i18nFanoutPlugin(site) {
                     personName: page.t("person.name"),
                     modified,
                 });
-                // Optional in-body figure from the record (empty when no image);
-                // the prose places it via {{article_figure}}.
+                // Prose places the record's image or table via {{article_figure}}.
                 data.article_figure = buildPostFigure(post, locale);
             }
             // Articles index: the post cards + their JSON-LD ItemList are generated

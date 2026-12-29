@@ -212,6 +212,21 @@ test("blog dates follow the card and the article in each locale, including remov
     const restored = commit();
     check(deleted, restored, restored, restored);
 
+    post.figure = {
+        type: "table", title: { en: "Example", ru: "Пример" },
+        columns: [{ label: "Name" }], rows: [["a"]],
+    };
+    save();
+    const table = commit();
+    check(deleted, restored, table, table);
+    post.figure.title.ru = "Новый пример";
+    save();
+    check(deleted, restored, table, commit());
+    post.figure.rows.push(["b"]);
+    save();
+    const data = commit();
+    check(deleted, restored, data, data);
+
     git("clone", "--quiet", "--depth=1", "--no-local", ".", "shallow");
     process.chdir("shallow");
     const buildTime = "2026-04-01T10:00:00Z";

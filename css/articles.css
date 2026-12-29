@@ -254,7 +254,9 @@
    radius); its width/height attrs cap it at natural size (no upscaling) and
    reserve space (no layout shift). */
 .article-figure {
-    margin: 1.6em 0;
+    margin: 2em 0;
+    container-type: inline-size;
+    break-inside: avoid;
 
     & img {
         display: block;
@@ -263,11 +265,112 @@
     }
 
     & figcaption {
-        margin-top: 10px;
+        margin: 12px auto 0;
+        max-width: 72ch;
         font-size: 0.85rem;
         line-height: 1.5;
         color: var(--fg-dim);
         text-align: center;
+    }
+}
+
+/* The frame separates selectable data from prose and dashed code samples.
+   Size type and gutters against the actual column, including in narrow tiles. */
+.figure-table {
+    max-width: 48rem;
+    margin-inline: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-dark);
+    color: var(--fg);
+    font: clamp(0.8125rem, 2.2cqw, 1rem)/1.5 var(--font-mono);
+    --inset: clamp(10px, 3.2cqw, 26px);
+
+    & table {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    & caption {
+        padding: var(--inset);
+        background: var(--surface);
+        border-radius: var(--radius) var(--radius) 0 0;
+        border-bottom: 1px solid var(--border);
+        text-align: left;
+        font-weight: bold;
+        font-size: 1.3em;
+        color: var(--primary);
+    }
+
+    & small {
+        display: block;
+        color: var(--fg-dim);
+        font-weight: normal;
+        font-size: 0.75em;
+        margin-top: 0.35em;
+    }
+
+    & :is(th, td) {
+        padding: 0.42em 0.3em;
+        vertical-align: top;
+
+        &:first-child { padding-left: var(--inset); }
+        &:last-child { padding-right: var(--inset); }
+    }
+
+    & th {
+        color: var(--fg-dim);
+        font-weight: normal;
+        padding-block: 0.75em;
+        border-bottom: 1px solid var(--border);
+    }
+
+    & tbody tr + tr { border-top: 1px solid var(--surface); }
+    & tbody tr:hover { background: var(--surface); }
+    & tbody tr:last-child td { padding-bottom: 0.8em; }
+    & tfoot td {
+        border-top: 1px solid var(--border);
+        padding-block: 0.8em;
+        color: var(--success);
+    }
+
+    /* Size numeric columns in characters and leave the rest for paths. */
+    & .number {
+        text-align: right;
+        width: clamp(6.2ch, 14cqw, 11ch);
+
+        &:last-child { width: clamp(9.7ch, 19cqw, 13ch); }
+    }
+
+    & td.path { color: var(--accent); }
+    & .code { font-size: clamp(0.8125rem, 2.8cqw, 1.25rem); }
+    & td.code { color: var(--fg-dim); }
+    & td.code + td.code { color: var(--success); }
+    & td code {
+        font: inherit;
+        color: inherit;
+        background: none;
+        padding: 0;
+        user-select: all;
+    }
+
+    /* At large text sizes on phones, give each path a full line above
+       its values. Keep the same column order in the header and body. */
+    @container (width < 17rem) {
+        & tr {
+            display: flex;
+            flex-wrap: wrap;
+        }
+
+        & :is(th, td) {
+            flex: 1 1 0;
+            padding-inline: var(--inset);
+        }
+
+        & .path { flex-basis: 100%; }
+        & :is(th, td).code { padding-inline: 0.18em; }
     }
 }
 

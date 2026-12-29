@@ -39,20 +39,20 @@ function renderProse(root, rel, record, locale, dict) {
         const v = lookup(dict, key);
         return v == null ? m : String(v);
     });
-    html = html.replace(/\{\{article_figure\}\}/g, buildPostFigure(record, locale));
     html = html.replace(/\{\{base\}\}/g, locale === "ru" ? "/ru" : "");
-    // "/foo" -> "https://tsv.one/foo"; protocol-relative "//host" is left alone.
-    html = html.replace(/(\s(?:href|src)=")\/(?!\/)/g, `$1${SITE_ORIGIN}/`);
     // Same fail-loud rule the page build uses: a token still standing here means
     // a typo'd key or a new prose token nobody taught the feed about, and it
     // would otherwise ship visibly broken into people's readers.
-    const unresolved = html.match(/\{\{[^}]+\}\}/g);
-    if (unresolved) {
+    const unresolved = (html.match(/\{\{[^}]+\}\}/g) || []).filter((token) => token !== "{{article_figure}}");
+    if (unresolved.length) {
         throw new Error(
             `[feed] ${rel}: unresolved template token(s) ${[...new Set(unresolved)].join(", ")}`
         );
     }
-    return html.trim();
+    // Like the page, treat record content (including $& and {{...}}) as literal data.
+    html = html.replace(/\{\{article_figure\}\}/g, () => buildPostFigure(record, locale));
+    // "/foo" -> "https://tsv.one/foo"; protocol-relative "//host" is left alone.
+    return html.replace(/(\s(?:href|src)=")\/(?!\/)/g, `$1${SITE_ORIGIN}/`).trim();
 }
 
 export default function feedPlugin(site) {
