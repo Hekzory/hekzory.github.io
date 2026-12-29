@@ -29,6 +29,8 @@
     "pages": {
         "resume": {
             "title": "Resume | Oleg Tsvetkov",
+            "image": "https://tsv.one/resume-en.jpg",
+            "imageAlt": "Resume of Oleg Tsvetkov, Software Engineer at VK, with his portrait and the skills Python, Go and Docker.",
             "description": "Resume of Oleg Tsvetkov - Software Engineer at VK with expertise in DevOps, CI/CD, Python, and infrastructure. View work experience, skills, and education."
         },
         "404": {
@@ -39,6 +41,8 @@
         },
         "articles": {
             "title": "Articles | Oleg Tsvetkov",
+            "image": "https://tsv.one/articles-en.jpg",
+            "imageAlt": "Articles by Oleg Tsvetkov on DevOps, CI/CD and infrastructure, illustrated with stacked terminal windows.",
             "description": "Notes, write-ups from personal experience, and breakdowns of what I have built - infrastructure, DevOps and development. Partly subjective.",
             "type": "website"
         },
@@ -48,10 +52,14 @@
         },
         "ru/resume": {
             "title": "Резюме | Олег Цветков",
+            "image": "https://tsv.one/resume-ru.jpg",
+            "imageAlt": "Резюме Олега Цветкова, разработчика в VK. Рядом с портретом указаны навыки Python, Go и Docker.",
             "description": "Резюме Олега Цветкова - разработчика (middle) в VK: DevOps, CI/CD, Python и инфраструктура. Опыт работы, навыки и образование."
         },
         "ru/articles": {
             "title": "Статьи | Олег Цветков",
+            "image": "https://tsv.one/articles-ru.jpg",
+            "imageAlt": "Статьи Олега Цветкова о DevOps, CI/CD и инфраструктуре. Справа три окна терминала.",
             "description": "Личные заметки: инструкции, опыт и разбор сделанного про инфраструктуру, DevOps и разработку. Частично субъективно.",
             "type": "website"
         }
