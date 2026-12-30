@@ -377,6 +377,7 @@
         // Keep controls outside the snippet so neither manual nor programmatic
         // copying picks up labels. Table alternatives stay individually selectable.
         const { copy, copied, manual } = articleBody.dataset;
+        let copySequence = 0;
         for (const code of articleBody.querySelectorAll('pre > code')) {
             const actions = document.createElement('span');
             actions.className = 'code-actions';
@@ -390,12 +391,15 @@
 
             let reset;
             button.addEventListener('click', async () => {
+                const request = ++copySequence;
                 clearTimeout(reset);
                 status.textContent = '';
                 try {
                     await navigator.clipboard.writeText(code.textContent);
+                    if (request !== copySequence) return;
                     status.textContent = copied;
                 } catch {
+                    if (request !== copySequence) return;
                     selectCode(code);
                     status.textContent = manual;
                 }
