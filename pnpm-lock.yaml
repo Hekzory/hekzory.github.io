@@ -190,8 +190,8 @@ importers:
   .:
     devDependencies:
       html-minifier:
-        specifier: ^5.6.1
-        version: 5.6.1
+        specifier: ^5.6.2
+        version: 5.6.2
       saxes:
         specifier: ^6.0.0
         version: 6.0.0
@@ -405,8 +405,8 @@ packages:
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
 
-  html-minifier@5.6.1:
-    resolution: {integrity: sha512-HtqTiOsCkw/4Lv8RbRhLi31xnzHai1mwAY3yQ6X4ZucL6CaLAMnphFeMGOVWvho9hkd7gWgNxRkGqJOA0+JmgQ==}
+  html-minifier@5.6.2:
+    resolution: {integrity: sha512-p0cSY8hp3Io2Y3srTsi9oFNlTO/ia7e50001nr/Z6lQxtGgtt4WZPFCkfZWf2manc17LvW927gagm7k/tOTzUw==}
     engines: {node: '>=22.13'}
     hasBin: true
     peerDependencies:
@@ -745,7 +745,7 @@ snapshots:
   fsevents@2.3.3:
     optional: true
 
-  html-minifier@5.6.1:
+  html-minifier@5.6.2:
     dependencies:
       acorn: 8.19.2
       commander: 15.1.0
